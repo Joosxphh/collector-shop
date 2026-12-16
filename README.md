@@ -77,10 +77,27 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
 
+## Flux Git
+
+Le dépôt suit un flux à trois niveaux : `feature -> develop -> main`.
+
+| Branche           | Rôle                                                                           |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `main`            | Code stable, livré et démontrable. Ne reçoit que des fusions depuis `develop`. |
+| `develop`         | Branche d'intégration et branche par défaut du dépôt.                          |
+| `feat/COL-xx-...` | Travail sur un ticket Jira, créé à partir de `develop`.                        |
+
+1. Créer la branche depuis `develop` à jour : `git switch develop && git pull && git switch -c feat/COL-xx-description`.
+2. Commiter en Conventional Commits avec la clé Jira, puis pousser la branche.
+3. Ouvrir une pull request vers `develop` ; elle est fusionnée une fois la revue faite et les vérifications vertes.
+4. Lorsque `develop` est stable, ouvrir une pull request de `develop` vers `main` pour livrer.
+
+Aucun commit direct sur `develop` ni sur `main`.
+
 ## Conventions
 
 - **Branches** : `feat/COL-xx-description-courte`, `fix/COL-xx-...`, `chore/COL-xx-...`, où `COL-xx` est la clé du ticket Jira.
 - **Commits** : [Conventional Commits](https://www.conventionalcommits.org/fr/) avec la clé Jira en portée, par exemple `feat(COL-21): initialise le monorepo`.
-- **Pull requests** : une PR par ticket, tests et lint verts avant fusion.
+- **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
