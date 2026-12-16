@@ -1,1 +1,86 @@
 # Collector.shop
+
+Place de marché d'objets de collection entre particuliers. Ce dépôt contient le POC microservices du projet : trois services NestJS, une application web Next.js et des contrats d'événements partagés, réunis dans un monorepo pnpm.
+
+## Structure
+
+```text
+collector-shop/
+├── apps/
+│   ├── catalog-service/        # Service catalogue (NestJS, port 3001)
+│   ├── moderation-service/     # Service modération (NestJS, port 3002)
+│   ├── notification-service/   # Service notifications (NestJS, port 3003)
+│   └── web/                    # Application web (Next.js App Router, port 3000)
+├── packages/
+│   └── contracts/              # Constantes et types des événements RabbitMQ
+├── infra/
+│   └── docker/postgres/        # Script d'initialisation PostgreSQL
+├── docs/
+│   └── adr/                    # Décisions d'architecture
+├── docker-compose.yml          # Infrastructure de développement
+└── .env.example                # Variables d'environnement de développement
+```
+
+Chaque service expose `GET /health`, qui renvoie `{ status, service, timestamp }`.
+
+## Prérequis
+
+- Node.js 22 ou plus récent (24 recommandé)
+- pnpm 12 (`corepack enable` utilise automatiquement la version déclarée dans `package.json`)
+- Docker avec le plugin Compose v2
+
+## Démarrage
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm infra:up
+pnpm dev
+```
+
+`pnpm infra:up` attend que PostgreSQL, RabbitMQ, Keycloak et Mailpit soient déclarés sains. Le premier démarrage de Keycloak peut prendre une minute.
+
+## Ports
+
+| Composant            | Adresse locale               | Identifiants de développement |
+| -------------------- | ---------------------------- | ----------------------------- |
+| Application web      | http://localhost:3000        |                               |
+| catalog-service      | http://localhost:3001/health |                               |
+| moderation-service   | http://localhost:3002/health |                               |
+| notification-service | http://localhost:3003/health |                               |
+| PostgreSQL           | 127.0.0.1:5433               | `collector` / `collector`     |
+| RabbitMQ (AMQP)      | 127.0.0.1:5673               | `collector` / `collector`     |
+| RabbitMQ (console)   | http://localhost:15673       | `collector` / `collector`     |
+| Keycloak             | http://localhost:8180        | `admin` / `admin`             |
+| Mailpit (SMTP)       | 127.0.0.1:1026               |                               |
+| Mailpit (interface)  | http://localhost:8026        |                               |
+
+Les ports de l'infrastructure sont volontairement décalés par rapport aux valeurs par défaut pour éviter les conflits avec d'autres projets. Ils sont tous liés à `127.0.0.1`.
+
+Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalog_user`, `moderation_user`, `notification_user`) ; Keycloak utilise sa propre base `keycloak`. Les mots de passe sont dans `.env.example`.
+
+## Commandes utiles
+
+| Commande                                  | Effet                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm dev`                                | Lance les services et l'application web en mode watch                       |
+| `pnpm build`                              | Construit tous les paquets                                                  |
+| `pnpm test`                               | Lance tous les tests (unitaires et intégration)                             |
+| `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                |
+| `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                |
+| `pnpm lint`                               | Analyse ESLint de tout le dépôt                                             |
+| `pnpm format`                             | Formate le code avec Prettier                                               |
+| `pnpm typecheck`                          | Vérifie les types de tous les paquets                                       |
+| `pnpm infra:down`                         | Arrête l'infrastructure (`docker compose down -v` pour effacer les données) |
+
+## Événements
+
+Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
+
+## Conventions
+
+- **Branches** : `feat/COL-xx-description-courte`, `fix/COL-xx-...`, `chore/COL-xx-...`, où `COL-xx` est la clé du ticket Jira.
+- **Commits** : [Conventional Commits](https://www.conventionalcommits.org/fr/) avec la clé Jira en portée, par exemple `feat(COL-21): initialise le monorepo`.
+- **Pull requests** : une PR par ticket, tests et lint verts avant fusion.
+- **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
+- **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
