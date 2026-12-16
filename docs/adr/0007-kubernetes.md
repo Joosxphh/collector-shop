@@ -13,7 +13,7 @@ Déployer les services sur **Kubernetes** :
 
 - un `Deployment` et un `Service` par application, avec sondes `liveness` et `readiness` branchées sur `GET /health` ;
 - la configuration passe par des `ConfigMap` et les secrets par des `Secret` ;
-- un Ingress expose l'application web et les API ;
+- Envoy Gateway, implémentation de la Gateway API, expose l'application web et les API (voir ADR 0010) ;
 - en local ou en démonstration, un cluster léger (k3d, kind ou minikube) suffit.
 
 Docker Compose reste utilisé pour l'infrastructure de développement (PostgreSQL, RabbitMQ, Keycloak, Mailpit).
