@@ -1,0 +1,28 @@
+# ADR 0005 : Keycloak pour l'identité et l'accès
+
+- Statut : acceptée
+- Date : 2026-12-16
+
+## Contexte
+
+Collector.shop distingue au moins trois profils (acheteur, vendeur, modérateur). L'authentification doit être sûre, standard et partagée entre l'application web et les services, sans que chaque service gère des mots de passe.
+
+## Décision
+
+Déléguer l'identité à **Keycloak 26** via **OpenID Connect** :
+
+- un realm dédié au projet, avec un client public pour `web` et des rôles applicatifs ;
+- les services valident les jetons JWT émis par Keycloak et contrôlent les rôles ;
+- en local, Keycloak tourne en mode `start-dev` et persiste sa configuration dans la base PostgreSQL `keycloak`.
+
+## Alternatives écartées
+
+- **Authentification maison (JWT signé par un service)** : réinvente la gestion des mots de passe, de la réinitialisation et de la sécurité, avec un risque élevé d'erreur.
+- **Auth0, Okta, Cognito** : services gérés efficaces, mais payants au-delà d'un quota, dépendants d'un tiers et non déployables dans notre cluster.
+- **Authentik ou Zitadel** : alternatives open source crédibles, mais communauté et documentation moins fournies que Keycloak.
+
+## Conséquences
+
+- Les services restent sans état côté authentification et ne stockent aucun mot de passe.
+- La configuration du realm devra être exportée et versionnée pour être reproductible.
+- Keycloak ajoute un composant à superviser et un temps de démarrage non négligeable.
