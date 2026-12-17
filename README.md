@@ -1,5 +1,8 @@
 # Collector.shop
 
+[![CI](https://github.com/Joosxphh/collector-shop/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Joosxphh/collector-shop/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Quality Gate SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=Joosxphh_collector-shop&branch=develop&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Joosxphh_collector-shop&branch=develop)
+
 Place de marché d'objets de collection entre particuliers. Ce dépôt contient le POC microservices du projet : trois services NestJS, une application web Next.js et des contrats d'événements partagés, réunis dans un monorepo pnpm.
 
 ## Structure
@@ -66,6 +69,7 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 | `pnpm dev`                                | Lance les services et l'application web en mode watch                       |
 | `pnpm build`                              | Construit tous les paquets                                                  |
 | `pnpm test`                               | Lance tous les tests (unitaires et intégration)                             |
+| `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)     |
 | `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                |
 | `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                |
 | `pnpm lint`                               | Analyse ESLint de tout le dépôt                                             |
@@ -100,4 +104,5 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Commits** : [Conventional Commits](https://www.conventionalcommits.org/fr/) avec la clé Jira en portée, par exemple `feat(COL-21): initialise le monorepo`.
 - **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
+- **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, SonarCloud, sécurité, build).
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
