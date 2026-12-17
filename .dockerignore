@@ -1,0 +1,12 @@
+# Contexte de build Docker (racine du monorepo)
+**/node_modules
+**/dist
+**/coverage
+**/.next
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+infra
+docs

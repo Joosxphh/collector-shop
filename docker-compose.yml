@@ -39,7 +39,10 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8
-    command: start-dev
+    # --import-realm importe infra/keycloak/*.json au démarrage, uniquement si le realm
+    # n'existe pas encore (stratégie IGNORE_EXISTING) : pour réimporter, supprimer le realm
+    # ou recréer la base (docker compose down -v).
+    command: start-dev --import-realm
     restart: unless-stopped
     depends_on:
       postgres:
@@ -53,8 +56,17 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: 'true'
       KC_HTTP_PORT: 8080
+      # URL publique fixe : l'émetteur (iss) des jetons vaut toujours
+      # http://localhost:8180/realms/<realm>, quel que soit l'hôte utilisé pour joindre
+      # Keycloak (localhost depuis l'hôte, host.k3d.internal depuis le cluster k3d).
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      # Les endpoints « back-channel » (token, certs/JWKS…) suivent l'hôte de la requête :
+      # un appel depuis k3d obtient un jwks_uri joignable depuis k3d.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
     ports:
       - '127.0.0.1:${KEYCLOAK_PORT:-8180}:8080'
+    volumes:
+      - ./infra/keycloak/realm-collector.json:/opt/keycloak/data/import/realm-collector.json:ro
     healthcheck:
       # L'image ne contient ni curl ni wget : on interroge le port de management (9000) via bash.
       test:

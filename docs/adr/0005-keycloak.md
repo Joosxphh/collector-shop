@@ -1,7 +1,8 @@
 # ADR 0005 : Keycloak pour l'identité et l'accès
 
-- Statut : acceptée
+- Statut : acceptée (COL-29)
 - Date : 2026-12-16
+- Validation : [protocole d'expérimentation COL-29](../experiments/col-29-keycloak-gateway.md)
 
 ## Contexte
 
@@ -12,7 +13,9 @@ Collector.shop distingue au moins trois profils (acheteur, vendeur, modérateur)
 Déléguer l'identité à **Keycloak 26** via **OpenID Connect** :
 
 - un realm dédié au projet, avec un client public pour `web` et des rôles applicatifs ;
-- les services valident les jetons JWT émis par Keycloak et contrôlent les rôles ;
+- Keycloak authentifie les utilisateurs et **émet** les jetons JWT ;
+- Envoy Gateway **authentifie** ces jetons à l'entrée du cluster (signature, émetteur, audience, expiration), voir ADR 0010 ;
+- chaque service gère l'**autorisation** à partir des informations du jeton : rôle de l'utilisateur et propriété des données ;
 - en local, Keycloak tourne en mode `start-dev` et persiste sa configuration dans la base PostgreSQL `keycloak`.
 
 ## Alternatives écartées
@@ -24,5 +27,6 @@ Déléguer l'identité à **Keycloak 26** via **OpenID Connect** :
 ## Conséquences
 
 - Les services restent sans état côté authentification et ne stockent aucun mot de passe.
+- La vérification des jetons est centralisée dans la gateway, mais les règles d'autorisation restent dans le code de chaque service, au plus près des données.
 - La configuration du realm devra être exportée et versionnée pour être reproductible.
 - Keycloak ajoute un composant à superviser et un temps de démarrage non négligeable.
