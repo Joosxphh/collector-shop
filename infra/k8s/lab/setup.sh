@@ -3,7 +3,8 @@
 # catalog-service exposé sur http://localhost:8080/api/catalog.
 #
 # Usage : infra/k8s/lab/setup.sh
-# Prérequis : docker, k3d (v5), kubectl, helm (v3.8+ pour les charts OCI), curl.
+# Prérequis : docker, k3d (v5), kubectl, helm (v3.8+ pour les charts OCI), curl, et
+# l'infrastructure de développement démarrée (pnpm infra:up : PostgreSQL, Keycloak...).
 set -euo pipefail
 
 CLUSTER_NAME="collector-lab"
@@ -12,7 +13,7 @@ IMAGE="collector/catalog-service:dev"
 HTTP_PORT="8080"
 HTTPS_PORT="8443"
 KEYCLOAK_PORT="${KEYCLOAK_PORT:-8180}"
-RELAY_NAME="${CLUSTER_NAME}-keycloak-relay"
+POSTGRES_PORT="${POSTGRES_PORT:-5433}"
 RELAY_IMAGE="alpine/socat:1.8.0.3"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,16 +38,24 @@ k3d cluster create "${CLUSTER_NAME}" \
   --wait
 kubectl config use-context "${CONTEXT}"
 
-log "Relais host.k3d.internal:${KEYCLOAK_PORT} -> Keycloak (127.0.0.1:${KEYCLOAK_PORT})"
-# Keycloak (docker compose) n'est publié que sur 127.0.0.1 de l'hôte. Depuis le cluster,
-# host.k3d.internal pointe vers la passerelle du réseau Docker de k3d : on y ouvre un relais
-# TCP lié à cette seule adresse, sans exposer Keycloak sur le réseau local.
+log "Relais host.k3d.internal -> services de docker compose (Keycloak, PostgreSQL)"
+# Keycloak et PostgreSQL (docker compose) ne sont publiés que sur 127.0.0.1 de l'hôte.
+# Depuis le cluster, host.k3d.internal pointe vers la passerelle du réseau Docker de k3d :
+# on y ouvre un relais TCP par service, lié à cette seule adresse, sans rien exposer sur
+# le réseau local.
 K3D_GATEWAY_IP="$(docker network inspect "k3d-${CLUSTER_NAME}" --format '{{(index .IPAM.Config 0).Gateway}}')"
-docker rm -f "${RELAY_NAME}" >/dev/null 2>&1 || true
-docker run -d --name "${RELAY_NAME}" --network host --restart unless-stopped \
-  "${RELAY_IMAGE}" \
-  "TCP-LISTEN:${KEYCLOAK_PORT},bind=${K3D_GATEWAY_IP},fork,reuseaddr" \
-  "TCP:127.0.0.1:${KEYCLOAK_PORT}" >/dev/null
+# relay <nom> <port> : host.k3d.internal:<port> -> 127.0.0.1:<port>
+relay() {
+  local name="${CLUSTER_NAME}-$1-relay" port="$2"
+  docker rm -f "${name}" >/dev/null 2>&1 || true
+  docker run -d --name "${name}" --network host --restart unless-stopped \
+    "${RELAY_IMAGE}" \
+    "TCP-LISTEN:${port},bind=${K3D_GATEWAY_IP},fork,reuseaddr" \
+    "TCP:127.0.0.1:${port}" >/dev/null
+  echo "${name} : ${K3D_GATEWAY_IP}:${port} -> 127.0.0.1:${port}"
+}
+relay keycloak "${KEYCLOAK_PORT}"
+relay postgres "${POSTGRES_PORT}"
 
 log "Construction et import de l'image ${IMAGE}"
 docker build -f "${REPO_ROOT}/apps/catalog-service/Dockerfile" -t "${IMAGE}" "${REPO_ROOT}"

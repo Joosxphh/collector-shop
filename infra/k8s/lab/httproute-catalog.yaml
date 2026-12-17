@@ -1,9 +1,11 @@
-# Deux HTTPRoute pour catalog-service, afin que la SecurityPolicy (JWT) ne s'applique
-# qu'aux routes protégées :
-#   - catalog-service-public : /api/catalog/health (Exact), sans authentification ;
+# HTTPRoute de catalog-service. La SecurityPolicy (JWT) ne cible que la route protégée :
+#   - catalog-service-public : /api/catalog/health (Exact) et la lecture publique du
+#     catalogue (GET /api/catalog/categories), sans authentification ;
 #   - catalog-service        : tout le reste de /api/catalog (PathPrefix), JWT exigé.
-# Une correspondance Exact est prioritaire sur un PathPrefix, même entre deux HTTPRoute.
-# Dans les deux cas le préfixe est retiré : /api/catalog/health -> /health.
+# Priorité Gateway API : une correspondance Exact, puis le préfixe le plus long, l'emportent
+# sur PathPrefix /api/catalog ; une règle limitée à GET ne capte pas les autres méthodes
+# (POST /api/catalog/categories reste sur la route protégée).
+# Dans tous les cas le préfixe /api/catalog est retiré : /api/catalog/health -> /health.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -24,6 +26,24 @@ spec:
               type: ReplaceFullPath
               replaceFullPath: /health
         # Route publique : aucun en-tête d'identité ne doit pouvoir être forgé par le client.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+    # US-03 : liste des catégories, publique en lecture.
+    - matches:
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /api/catalog/categories
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /categories
         - type: RequestHeaderModifier
           requestHeaderModifier:
             remove: ['x-user-id', 'x-user-roles']
