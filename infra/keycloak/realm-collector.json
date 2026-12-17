@@ -1,0 +1,125 @@
+{
+  "realm": "collector",
+  "displayName": "Collector.shop",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "acheteur",
+        "description": "Peut consulter le catalogue et acheter des articles"
+      },
+      {
+        "name": "vendeur",
+        "description": "Peut mettre des articles en vente et gérer ses propres articles"
+      },
+      {
+        "name": "admin",
+        "description": "Administration et modération de la plateforme"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "web",
+      "name": "Application web Collector.shop",
+      "description": "Client public (navigateur) : Authorization Code + PKCE S256.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:3000",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-collector-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "collector-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "collector-tests",
+      "name": "Tests en ligne de commande (NE PAS UTILISER EN PRODUCTION)",
+      "description": "Uniquement pour les tests et l'expérimentation : obtention de jetons par mot de passe (Resource Owner Password Credentials, déconseillé par OAuth 2.1). À supprimer de tout realm non local.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "audience-collector-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "collector-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "acheteur",
+      "email": "acheteur@collector.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Acheteuse",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "acheteur", "temporary": false }],
+      "realmRoles": ["default-roles-collector", "acheteur"]
+    },
+    {
+      "username": "vendeur",
+      "email": "vendeur@collector.test",
+      "emailVerified": true,
+      "firstName": "Victor",
+      "lastName": "Vendeur",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "vendeur", "temporary": false }],
+      "realmRoles": ["default-roles-collector", "acheteur", "vendeur"]
+    },
+    {
+      "username": "admin",
+      "email": "admin@collector.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["default-roles-collector", "admin"]
+    }
+  ]
+}
