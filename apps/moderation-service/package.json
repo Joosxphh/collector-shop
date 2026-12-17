@@ -52,6 +52,15 @@
       "!src/main.ts"
     ],
     "coverageDirectory": "coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "coverageReporters": [
+      "text-summary",
+      [
+        "lcov",
+        {
+          "projectRoot": "../.."
+        }
+      ]
+    ]
   }
 }

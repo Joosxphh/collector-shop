@@ -11,6 +11,7 @@
     "build": "pnpm -r build",
     "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
     "test": "pnpm -r test",
+    "test:cov": "pnpm -r --if-present test:cov",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
