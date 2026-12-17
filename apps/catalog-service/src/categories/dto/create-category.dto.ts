@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { Trim } from './category-name';
+import { Trim } from '../../common/trim.transform';
 
 export class CreateCategoryDto {
   @Trim()

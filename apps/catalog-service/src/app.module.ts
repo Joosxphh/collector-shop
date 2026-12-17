@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { catalogDataSourceOptions } from './database/database.config';
 import { HealthModule } from './health/health.module';
+import { ShopsModule } from './shops/shops.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { HealthModule } from './health/health.module';
     AuthModule,
     HealthModule,
     CategoriesModule,
+    ShopsModule,
   ],
 })
 export class AppModule {}
