@@ -1,7 +1,8 @@
 # ADR 0010 : Envoy Gateway (Gateway API) comme point d'entrée du cluster
 
-- Statut : à valider (COL-29)
+- Statut : acceptée (COL-29)
 - Date : 2026-12-16
+- Validation : [protocole d'expérimentation COL-29](../experiments/col-29-keycloak-gateway.md)
 
 ## Contexte
 

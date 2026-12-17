@@ -4,7 +4,7 @@
 - Branche : `feat/COL-29-keycloak-gateway`
 - Date : 2026-12-17
 - ADR concernées : [0005 Keycloak](../adr/0005-keycloak.md), [0007 Kubernetes](../adr/0007-kubernetes.md), [0010 Envoy Gateway](../adr/0010-envoy-gateway.md)
-- Statut : terminée, décision d'adoption (voir [Décision](#8-décision))
+- Statut : terminée, décision d'adoption validée ; ADR 0005 et 0010 au statut « acceptée (COL-29) » (voir [Décision](#8-décision))
 
 ## 1. Hypothèse
 
@@ -333,7 +333,7 @@ Les écarts restent sous la milliseconde et sont du même ordre que la variation
 
 ## 8. Décision
 
-### Keycloak : adopté (confirme l'ADR 0005)
+### Keycloak : adopté (ADR 0005 confirmée)
 
 - Le realm complet (rôles, clients, audience, utilisateurs de test) tient dans un fichier JSON court, versionné, relu en revue et importé automatiquement.
 - Les rôles arrivent dans le jeton sans développement (`realm_access.roles`), et le client `web` impose PKCE S256 par simple configuration.
@@ -341,7 +341,7 @@ Les écarts restent sous la milliseconde et sont du même ordre que la variation
 
 Conditions : supprimer `collector-tests` et les utilisateurs de test hors local ; en production, Keycloak en mode `start` (pas `start-dev`), en HTTPS, avec `KC_HOSTNAME` sur l'URL publique.
 
-### Envoy Gateway : adopté (l'ADR 0010 peut passer de « à valider » à « acceptée »)
+### Envoy Gateway : adopté (ADR 0010 acceptée)
 
 - L'hypothèse est vérifiée : les 9 cas du test automatique donnent le code et l'origine attendus, 401 à la gateway et 403 dans le service.
 - La configuration ne comporte que des ressources standard de la Gateway API (`GatewayClass`, `Gateway`, `HTTPRoute`) et une `SecurityPolicy` de quelques lignes ; l'installation suit la procédure officielle en version stable v1.10.1, maintenue jusqu'en mai 2027.
@@ -353,5 +353,4 @@ Conditions et suites à prévoir :
 1. décoder `x-user-roles` (JSON base64) dans un paquet partagé (`packages/`), utilisé par tous les services ;
 2. garder une NetworkPolicy par service, puis étudier le mTLS entre Envoy et les services ;
 3. ajouter le listener HTTPS (8443) et mesurer de nouveau la latence avec TLS ;
-4. superviser Envoy Gateway (ADR 0009) et fixer le nom du Service des proxys via une ressource `EnvoyProxy` ;
-5. mettre à jour le statut de l'ADR 0010.
+4. superviser Envoy Gateway (ADR 0009) et fixer le nom du Service des proxys via une ressource `EnvoyProxy`.

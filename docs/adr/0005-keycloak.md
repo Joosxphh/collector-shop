@@ -1,7 +1,8 @@
 # ADR 0005 : Keycloak pour l'identité et l'accès
 
-- Statut : acceptée
+- Statut : acceptée (COL-29)
 - Date : 2026-12-16
+- Validation : [protocole d'expérimentation COL-29](../experiments/col-29-keycloak-gateway.md)
 
 ## Contexte
 
