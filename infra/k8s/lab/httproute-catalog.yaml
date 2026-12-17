@@ -1,0 +1,55 @@
+# Deux HTTPRoute pour catalog-service, afin que la SecurityPolicy (JWT) ne s'applique
+# qu'aux routes protégées :
+#   - catalog-service-public : /api/catalog/health (Exact), sans authentification ;
+#   - catalog-service        : tout le reste de /api/catalog (PathPrefix), JWT exigé.
+# Une correspondance Exact est prioritaire sur un PathPrefix, même entre deux HTTPRoute.
+# Dans les deux cas le préfixe est retiré : /api/catalog/health -> /health.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: catalog-service-public
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/catalog/health
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /health
+        # Route publique : aucun en-tête d'identité ne doit pouvoir être forgé par le client.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: catalog-service
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/catalog
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: catalog-service
+          port: 80
