@@ -72,6 +72,10 @@ request GET /health
 check "GET /health sans jeton" 200 service '"status":"ok"'
 request GET /categories
 check "GET /categories sans jeton (US-03)" 200 service '^\['
+request GET /articles
+check "GET /articles sans jeton (US-04)" 200 service '"items":\['
+request POST /articles -H 'Content-Type: application/json' --data '{}'
+check "POST /articles sans jeton : route protégée" 401 gateway 'Jwt is missing'
 
 echo
 echo "Authentification à la gateway (401 avant le service)"

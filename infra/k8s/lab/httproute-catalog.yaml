@@ -1,6 +1,6 @@
 # HTTPRoute de catalog-service. La SecurityPolicy (JWT) ne cible que la route protégée :
 #   - catalog-service-public : /api/catalog/health (Exact) et la lecture publique du
-#     catalogue (GET /api/catalog/categories), sans authentification ;
+#     catalogue (GET /api/catalog/categories et /api/catalog/articles), sans authentification ;
 #   - catalog-service        : tout le reste de /api/catalog (PathPrefix), JWT exigé.
 # Priorité Gateway API : une correspondance Exact, puis le préfixe le plus long, l'emportent
 # sur PathPrefix /api/catalog ; une règle limitée à GET ne capte pas les autres méthodes
@@ -44,6 +44,24 @@ spec:
             path:
               type: ReplacePrefixMatch
               replacePrefixMatch: /categories
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+    # US-04 : catalogue public (liste et détail des articles publiés), lecture sans compte.
+    - matches:
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /api/catalog/articles
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /articles
         - type: RequestHeaderModifier
           requestHeaderModifier:
             remove: ['x-user-id', 'x-user-roles']
