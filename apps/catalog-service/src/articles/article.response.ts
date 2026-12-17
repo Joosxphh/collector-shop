@@ -15,6 +15,13 @@ export interface PublicArticleResponse {
   publishedAt: Date | null;
 }
 
+/** Article tel que le voit son vendeur après soumission (statut et vendeur compris). */
+export interface SubmittedArticleResponse extends PublicArticleResponse {
+  sellerId: string;
+  status: Article['status'];
+  createdAt: Date;
+}
+
 export interface Page<T> {
   items: T[];
   page: number;
@@ -35,5 +42,14 @@ export function toPublicArticle(article: Article): PublicArticleResponse {
     categoryId: article.categoryId,
     shopId: article.shopId,
     publishedAt: article.publishedAt,
+  };
+}
+
+export function toSubmittedArticle(article: Article): SubmittedArticleResponse {
+  return {
+    ...toPublicArticle(article),
+    sellerId: article.sellerId,
+    status: article.status,
+    createdAt: article.createdAt,
   };
 }

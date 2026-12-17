@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Vérifie l'authentification (gateway) et l'autorisation (catalog-service) du labo COL-29.
+# Vérifie l'authentification (gateway) et l'autorisation (catalog-service) du labo COL-29,
+# puis le parcours vendeur de bout en bout (boutique, soumission d'article, événement RabbitMQ).
 #
-# Prérequis : labo créé par setup.sh, Keycloak démarré (pnpm infra:up), jq.
+# Prérequis : labo créé par setup.sh, infrastructure démarrée (pnpm infra:up), jq.
 # Usage : infra/k8s/lab/test-auth.sh
 #
 # L'origine de chaque réponse est contrôlée, pas seulement son code :
@@ -14,11 +15,24 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 GET_TOKEN="${REPO_ROOT}/infra/keycloak/get-token.sh"
 BASE_URL="${BASE_URL:-http://localhost:8080/api/catalog}"
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://localhost:8180}"
+# API de gestion de RabbitMQ (docker compose), pour observer les événements publiés.
+RABBITMQ_API="${RABBITMQ_API:-http://localhost:15673/api}"
+RABBITMQ_AUTH="${RABBITMQ_USER:-collector}:${RABBITMQ_PASSWORD:-collector}"
+EVENT_QUEUE="test-auth-$$"
 
 passed=0
 failed=0
 RESPONSE_DIR="$(mktemp -d)"
-trap 'rm -rf "${RESPONSE_DIR}"' EXIT
+# rabbitmq <méthode> <chemin> [corps JSON] : appel de l'API de gestion (vhost /).
+rabbitmq() {
+  curl -sf -u "${RABBITMQ_AUTH}" -X "$1" -H 'Content-Type: application/json' \
+    ${3:+--data "$3"} "${RABBITMQ_API}$2"
+}
+cleanup() {
+  rm -rf "${RESPONSE_DIR}"
+  rabbitmq DELETE "/queues/%2F/${EVENT_QUEUE}" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 # request <méthode> <chemin> [options curl...] : remplit STATUS, HEADERS, BODY
 request() {
@@ -99,6 +113,56 @@ request POST /categories -H "Authorization: Bearer ${ADMIN}" "${BODY_JSON[@]}"
 check "jeton admin" 201 service "\"name\":\"${CATEGORY_NAME}\""
 request GET /categories
 check "catégorie créée visible publiquement (US-03)" 200 service "\"name\":\"${CATEGORY_NAME}\""
+CATEGORY_ID="$(jq -r --arg name "${CATEGORY_NAME}" '.[] | select(.name == $name) | .id' <<<"${BODY}")"
+
+echo
+echo "Parcours vendeur via la gateway (US-05, US-06)"
+# File d'écoute temporaire liée à l'exchange des événements (déclaré s'il n'existe pas encore).
+rabbitmq PUT /exchanges/%2F/collector.events '{"type":"topic","durable":true}' >/dev/null
+# RabbitMQ 4 refuse les files non durables partagées : file durable, supprimée en fin de script
+# et, à défaut, expirée par le broker après 5 minutes sans utilisation.
+rabbitmq PUT "/queues/%2F/${EVENT_QUEUE}" '{"durable":true,"arguments":{"x-expires":300000}}' \
+  >/dev/null
+rabbitmq POST "/bindings/%2F/e/collector.events/q/${EVENT_QUEUE}" \
+  '{"routing_key":"article.submitted"}' >/dev/null
+
+SHOP_NAME="Boutique test auth $$"
+request POST /shops -H "Authorization: Bearer ${VENDEUR}" -H 'Content-Type: application/json' \
+  --data "{\"name\":\"${SHOP_NAME}\"}"
+check "jeton vendeur : création de boutique" 201 service '"badge":"Vendeur particulier"'
+SHOP_ID="$(jq -r .id <<<"${BODY}")"
+
+ARTICLE_JSON="$(jq -nc --arg shop "${SHOP_ID}" --arg category "${CATEGORY_ID}" '{
+  shopId: $shop, categoryId: $category, title: "Affiche test auth",
+  description: "Affiche de concert signée, soumise par test-auth.sh",
+  priceCents: 12000, shippingCents: 800,
+  photoUrls: ["https://images.collector.test/1.jpg", "https://images.collector.test/2.jpg"]}')"
+request POST /articles -H "Authorization: Bearer ${ACHETEUR}" -H 'Content-Type: application/json' \
+  --data "${ARTICLE_JSON}"
+check "jeton acheteur : soumission d'article" 403 service '"statusCode":403'
+request POST /articles -H "Authorization: Bearer ${VENDEUR}" -H 'Content-Type: application/json' \
+  --data "$(jq -c 'del(.photoUrls)' <<<"${ARTICLE_JSON}")"
+check "jeton vendeur, article sans photo" 400 service 'photoUrls'
+request POST /articles -H "Authorization: Bearer ${VENDEUR}" -H 'Content-Type: application/json' \
+  --data "${ARTICLE_JSON}"
+check "jeton vendeur : soumission d'article" 201 service '"status":"SOUMIS"'
+ARTICLE_ID="$(jq -r .id <<<"${BODY}")"
+request GET "/articles/${ARTICLE_ID}"
+check "article soumis absent du catalogue public" 404 service '"statusCode":404'
+
+# Un seul message attendu : celui de l'article accepté (ni le 403 ni le 400 ne publient).
+sleep 1
+EVENTS="$(rabbitmq POST "/queues/%2F/${EVENT_QUEUE}/get" \
+  '{"count":10,"ackmode":"ack_requeue_false","encoding":"auto"}' | jq -c '[.[].payload | fromjson]')"
+if [ "$(jq -r --arg id "${ARTICLE_ID}" \
+  'length == 1 and .[0].type == "article.submitted" and .[0].payload.articleId == $id' \
+  <<<"${EVENTS}")" = true ]; then
+  passed=$((passed + 1))
+  printf '  OK    %-58s %s\n' "événement article.submitted reçu sur RabbitMQ" "1 message"
+else
+  failed=$((failed + 1))
+  printf '  ÉCHEC %-58s reçu : %s\n' "événement article.submitted reçu sur RabbitMQ" "${EVENTS:0:200}"
+fi
 
 echo
 echo "Accès direct au service, sans passer par la gateway (NetworkPolicy)"

@@ -4,7 +4,7 @@
 #
 # Usage : infra/k8s/lab/setup.sh
 # Prérequis : docker, k3d (v5), kubectl, helm (v3.8+ pour les charts OCI), curl, et
-# l'infrastructure de développement démarrée (pnpm infra:up : PostgreSQL, Keycloak...).
+# l'infrastructure de développement démarrée (pnpm infra:up : PostgreSQL, RabbitMQ, Keycloak).
 set -euo pipefail
 
 CLUSTER_NAME="collector-lab"
@@ -14,6 +14,7 @@ HTTP_PORT="8080"
 HTTPS_PORT="8443"
 KEYCLOAK_PORT="${KEYCLOAK_PORT:-8180}"
 POSTGRES_PORT="${POSTGRES_PORT:-5433}"
+RABBITMQ_PORT="${RABBITMQ_PORT:-5673}"
 RELAY_IMAGE="alpine/socat:1.8.0.3"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,8 +39,8 @@ k3d cluster create "${CLUSTER_NAME}" \
   --wait
 kubectl config use-context "${CONTEXT}"
 
-log "Relais host.k3d.internal -> services de docker compose (Keycloak, PostgreSQL)"
-# Keycloak et PostgreSQL (docker compose) ne sont publiés que sur 127.0.0.1 de l'hôte.
+log "Relais host.k3d.internal -> services de docker compose (Keycloak, PostgreSQL, RabbitMQ)"
+# Keycloak, PostgreSQL et RabbitMQ (docker compose) ne sont publiés que sur 127.0.0.1 de l'hôte.
 # Depuis le cluster, host.k3d.internal pointe vers la passerelle du réseau Docker de k3d :
 # on y ouvre un relais TCP par service, lié à cette seule adresse, sans rien exposer sur
 # le réseau local.
@@ -56,6 +57,7 @@ relay() {
 }
 relay keycloak "${KEYCLOAK_PORT}"
 relay postgres "${POSTGRES_PORT}"
+relay rabbitmq "${RABBITMQ_PORT}"
 
 log "Construction et import de l'image ${IMAGE}"
 docker build -f "${REPO_ROOT}/apps/catalog-service/Dockerfile" -t "${IMAGE}" "${REPO_ROOT}"

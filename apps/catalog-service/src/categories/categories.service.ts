@@ -14,6 +14,10 @@ export class CategoriesService {
     return this.categories.find({ order: { name: 'ASC' } });
   }
 
+  async exists(id: string): Promise<boolean> {
+    return this.categories.existsBy({ id });
+  }
+
   async create(dto: CreateCategoryDto): Promise<Category> {
     return this.saveUnique(this.categories.create({ name: dto.name }));
   }

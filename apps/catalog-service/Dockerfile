@@ -6,13 +6,12 @@ WORKDIR /repo
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/catalog-service/package.json apps/catalog-service/
-# Paquet du workspace dont dépend catalog-service (contrats d'événements).
-COPY packages/contracts/package.json packages/contracts/
-RUN pnpm install --frozen-lockfile --filter @collector/catalog-service...
+# Paquet du workspace dont dépend catalog-service (contrats d'événements), copié en entier
+# avant l'installation : son script prepare le compile pendant pnpm install.
 COPY packages/contracts packages/contracts
+RUN pnpm install --frozen-lockfile --filter @collector/catalog-service...
 COPY apps/catalog-service apps/catalog-service
-# « ... » : construit aussi les dépendances du workspace (contracts) avant le service.
-RUN pnpm --filter @collector/catalog-service... build \
+RUN pnpm --filter @collector/catalog-service build \
  && pnpm --filter @collector/catalog-service deploy --prod --legacy /out
 
 FROM node:24-alpine
