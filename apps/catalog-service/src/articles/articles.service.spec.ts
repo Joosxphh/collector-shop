@@ -1,7 +1,8 @@
-import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import type { CategoriesService } from '../categories/categories.service';
-import type { EventPublisher } from '../events/event-publisher';
+import { OutboxEvent } from '../outbox/outbox-event.entity';
+import type { OutboxRelay } from '../outbox/outbox-relay.service';
 import { Shop } from '../shops/shop.entity';
 import type { ShopsService } from '../shops/shops.service';
 import { ArticleStatus } from './article-status';
@@ -16,12 +17,14 @@ describe('ArticlesService', () => {
   let dataSource: Pick<DataSource, 'transaction'>;
   let shops: jest.Mocked<Pick<ShopsService, 'getOwnedShop'>>;
   let categories: jest.Mocked<Pick<CategoriesService, 'exists'>>;
-  let events: jest.Mocked<EventPublisher>;
+  let outboxed: Array<Pick<OutboxEvent, 'id' | 'type' | 'envelope'>>;
+  let relay: jest.Mocked<Pick<OutboxRelay, 'notify'>>;
   let service: ArticlesService;
 
   beforeEach(() => {
     repository = { findAndCount: jest.fn(), findOneBy: jest.fn() } as never;
     saved = [];
+    outboxed = [];
     // Transaction simulée : enregistre ce qui est sauvegardé, crée l'id comme @BeforeInsert.
     const manager = {
       create: (entity: new () => object, data: object) => Object.assign(new entity(), data),
@@ -30,19 +33,23 @@ describe('ArticlesService', () => {
         saved.push(entity);
         return entity;
       }),
+      insert: jest.fn(async (target: unknown, row: (typeof outboxed)[number]) => {
+        expect(target).toBe(OutboxEvent);
+        outboxed.push(row);
+      }),
     } as unknown as EntityManager;
     dataSource = {
       transaction: jest.fn((work: (m: EntityManager) => Promise<unknown>) => work(manager)),
     } as never;
     shops = { getOwnedShop: jest.fn() };
     categories = { exists: jest.fn().mockResolvedValue(true) };
-    events = { publish: jest.fn().mockResolvedValue(undefined) };
+    relay = { notify: jest.fn() };
     service = new ArticlesService(
       repository as unknown as Repository<Article>,
       dataSource as DataSource,
       shops as unknown as ShopsService,
       categories as unknown as CategoriesService,
-      events,
+      relay as unknown as OutboxRelay,
     );
   });
 
@@ -134,15 +141,18 @@ describe('ArticlesService', () => {
       expect(result).toMatchObject({ status: ArticleStatus.SOUMIS, sellerId: 'vendeur-1' });
     });
 
-    it('publie article.submitted avec le payload du contrat', async () => {
+    it('enregistre article.submitted dans l’outbox, dans la transaction, puis prévient le relais', async () => {
       const result = await service.submit(seller, dto);
 
-      expect(events.publish).toHaveBeenCalledWith(
+      expect(outboxed).toHaveLength(1);
+      const [row] = outboxed;
+      expect(row.id).toBe(row.envelope.eventId);
+      expect(row.type).toBe('article.submitted');
+      expect(row.envelope).toEqual(
         expect.objectContaining({
           type: 'article.submitted',
           source: 'catalog-service',
           version: 1,
-          eventId: expect.any(String),
           payload: {
             articleId: result.id,
             sellerId: 'vendeur-1',
@@ -151,6 +161,13 @@ describe('ArticlesService', () => {
           },
         }),
       );
+      expect(relay.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne prévient pas le relais si la transaction échoue', async () => {
+      (dataSource.transaction as jest.Mock).mockRejectedValueOnce(new Error('base indisponible'));
+      await expect(service.submit(seller, dto)).rejects.toThrow('base indisponible');
+      expect(relay.notify).not.toHaveBeenCalled();
     });
 
     it('vérifie la propriété avec l’identité du vendeur connecté', async () => {
@@ -162,25 +179,14 @@ describe('ArticlesService', () => {
       shops.getOwnedShop.mockRejectedValue(new ForbiddenException());
       await expect(service.submit(seller, dto)).rejects.toBeInstanceOf(ForbiddenException);
       expect(dataSource.transaction).not.toHaveBeenCalled();
-      expect(events.publish).not.toHaveBeenCalled();
+      expect(outboxed).toHaveLength(0);
     });
 
     it('renvoie 400 si la catégorie n’existe pas, sans rien enregistrer ni publier', async () => {
       categories.exists.mockResolvedValue(false);
       await expect(service.submit(seller, dto)).rejects.toBeInstanceOf(BadRequestException);
       expect(dataSource.transaction).not.toHaveBeenCalled();
-      expect(events.publish).not.toHaveBeenCalled();
-    });
-
-    it('garde l’article soumis et journalise si la publication échoue', async () => {
-      const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-      events.publish.mockRejectedValue(new Error('broker indisponible'));
-
-      const result = await service.submit(seller, dto);
-
-      expect(result.status).toBe(ArticleStatus.SOUMIS);
-      expect(logged).toHaveBeenCalledWith(expect.stringContaining(result.id));
-      logged.mockRestore();
+      expect(outboxed).toHaveLength(0);
     });
   });
 });

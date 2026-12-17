@@ -6,6 +6,8 @@ import { configureApp } from '../../src/app.setup';
 
 export interface TestAppOptions {
   databaseUrl: string;
+  /** URL AMQP ; absente, la messagerie est désactivée (outbox conservée). */
+  rabbitmqUrl?: string;
   /** Personnalisation du module (remplacement de providers). */
   customize?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
 }
@@ -14,6 +16,15 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions): Promise<INestApplication> {
   process.env.CATALOG_DATABASE_URL = options.databaseUrl;
   process.env.CATALOG_DB_MIGRATIONS_RUN = 'true';
+  if (options.rabbitmqUrl) {
+    process.env.RABBITMQ_URL = options.rabbitmqUrl;
+  } else {
+    delete process.env.RABBITMQ_URL;
+  }
+  // Délais courts : les tests observent le relais et les reconnexions sans attendre.
+  process.env.OUTBOX_POLL_INTERVAL_MS = '200';
+  process.env.OUTBOX_RETRY_DELAY_MS = '300';
+  process.env.AMQP_RECONNECT_DELAY_MS = '300';
 
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (options.customize) {

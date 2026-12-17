@@ -1,10 +1,11 @@
 import { createEvent, EventTypes } from '@collector/contracts';
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/gateway-identity';
 import { CategoriesService } from '../categories/categories.service';
-import { EVENT_PUBLISHER, type EventPublisher } from '../events/event-publisher';
+import { enqueueEvent } from '../outbox/outbox';
+import { OutboxRelay } from '../outbox/outbox-relay.service';
 import { SERVICE_NAME } from '../service.constants';
 import { ShopsService } from '../shops/shops.service';
 import { ArticleStatus } from './article-status';
@@ -22,14 +23,12 @@ import { PriceHistory } from './price-history.entity';
 
 @Injectable()
 export class ArticlesService {
-  private readonly logger = new Logger(ArticlesService.name);
-
   constructor(
     @InjectRepository(Article) private readonly articles: Repository<Article>,
     private readonly dataSource: DataSource,
     private readonly shops: ShopsService,
     private readonly categories: CategoriesService,
-    @Inject(EVENT_PUBLISHER) private readonly events: EventPublisher,
+    private readonly outbox: OutboxRelay,
   ) {}
 
   /** Catalogue public (US-04) : articles PUBLIE uniquement, filtre par catégorie, paginé. */
@@ -65,8 +64,10 @@ export class ArticlesService {
    *
    * 1. Contrôle de propriété de la boutique (404 si absente, 403 si elle n'est pas au vendeur).
    * 2. Catégorie existante (400 sinon).
-   * 3. Article (statut SOUMIS) et prix initial enregistrés dans une même transaction.
-   * 4. Événement article.submitted publié après la validation de la transaction.
+   * 3. Article (statut SOUMIS), prix initial et événement article.submitted enregistrés dans
+   *    une même transaction (outbox, ADR 0012) : l'événement existe si et seulement si
+   *    l'article existe, même si RabbitMQ est indisponible à cet instant.
+   * 4. Le relais de l'outbox publie l'événement (prévenu tout de suite après la validation).
    */
   async submit(user: AuthenticatedUser, dto: CreateArticleDto): Promise<SubmittedArticleResponse> {
     const shop = await this.shops.getOwnedShop(dto.shopId, user.id);
@@ -96,32 +97,19 @@ export class ArticlesService {
           shippingCents: saved.shippingCents,
         }),
       );
+      await enqueueEvent(
+        manager,
+        createEvent(EventTypes.ARTICLE_SUBMITTED, SERVICE_NAME, {
+          articleId: saved.id,
+          sellerId: saved.sellerId,
+          title: saved.title,
+          price: { amountInCents: saved.priceCents, currency: 'EUR' },
+        }),
+      );
       return saved;
     });
 
-    await this.publishSubmitted(article);
+    this.outbox.notify();
     return toSubmittedArticle(article);
-  }
-
-  /**
-   * L'article est déjà enregistré : un échec de publication est journalisé (avec
-   * l'identifiant de l'article, pour une republication) sans annuler la soumission.
-   * Limite connue : sans « outbox » transactionnelle, l'événement peut être perdu si le
-   * broker est indisponible.
-   */
-  private async publishSubmitted(article: Article): Promise<void> {
-    const event = createEvent(EventTypes.ARTICLE_SUBMITTED, SERVICE_NAME, {
-      articleId: article.id,
-      sellerId: article.sellerId,
-      title: article.title,
-      price: { amountInCents: article.priceCents, currency: 'EUR' },
-    });
-    try {
-      await this.events.publish(event);
-    } catch (error) {
-      this.logger.error(
-        `Événement ${event.type} non publié pour l'article ${article.id} : ${String(error)}`,
-      );
-    }
   }
 }

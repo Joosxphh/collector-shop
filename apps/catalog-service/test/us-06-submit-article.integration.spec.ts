@@ -21,20 +21,18 @@ describe('US-06 : Soumettre un article', () => {
 
   beforeAll(async () => {
     [database, bus] = await Promise.all([startCatalogDatabase(), EventBus.start()]);
-    process.env.RABBITMQ_URL = bus.url;
-    app = await createTestApp({ databaseUrl: database.url });
+    app = await createTestApp({ databaseUrl: database.url, rabbitmqUrl: bus.url });
     seed = new Seed(app);
   }, CONTAINER_TIMEOUT);
 
   afterAll(async () => {
     await app?.close();
-    delete process.env.RABBITMQ_URL;
     await Promise.all([database?.container.stop(), bus?.stop()]);
   });
 
   beforeEach(async () => {
     await resetCatalog(app);
-    bus.clear();
+    await bus.clear();
     shop = await seed.shop(SELLER['x-user-id'], 'Posters dédicacés');
     category = await seed.category('Posters');
   });
