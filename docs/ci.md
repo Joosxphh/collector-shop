@@ -1,0 +1,119 @@
+# Pipeline d'intégration continue
+
+Le pipeline est défini dans [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (GitHub Actions). Il s'exécute :
+
+- sur chaque **pull request** vers `develop` ou `main` ;
+- sur chaque **push** vers `develop` ou `main` (donc après chaque fusion).
+
+Une nouvelle exécution sur la même branche ou la même PR annule la précédente. Une PR n'est fusionnée que si tous les jobs sont verts (voir le flux Git dans le [README](../README.md#flux-git)).
+
+## Schéma des jobs
+
+```mermaid
+flowchart LR
+  evt(["pull request ou push<br/>develop, main"])
+
+  subgraph q["quality"]
+    q1["pnpm install<br/>(cache pnpm)"] --> q2["ESLint"] --> q3["Prettier<br/>format:check"] --> q4["TypeScript<br/>typecheck"]
+  end
+
+  subgraph t["tests"]
+    t1["pnpm test:cov<br/>Jest unitaires + intégration"] --> t2[/"artefact coverage-lcov"/]
+  end
+
+  subgraph s["sonarcloud"]
+    s1["SonarScanner<br/>+ couverture lcov"] --> s2{"quality gate"}
+  end
+
+  subgraph sec["security"]
+    g["Gitleaks<br/>historique Git"]
+    a["pnpm audit<br/>niveau critical"]
+    tf["Trivy fs<br/>CRITICAL"]
+    ti["Trivy image<br/>catalog-service, CRITICAL"]
+  end
+
+  subgraph b["build"]
+    b1["pnpm build<br/>tous les paquets"]
+  end
+
+  evt --> q & t & sec
+  q --> b
+  t2 --> s1
+```
+
+| Job          | Dépend de | Bloquant si                                                                        |
+| ------------ | --------- | ---------------------------------------------------------------------------------- |
+| `quality`    | aucun     | erreur ESLint, fichier mal formaté, erreur de typage                               |
+| `tests`      | aucun     | un test échoue                                                                     |
+| `sonarcloud` | `tests`   | la quality gate SonarCloud n'est pas au vert                                       |
+| `security`   | aucun     | secret détecté, vulnérabilité critique dans les dépendances, l'image ou la config  |
+| `build`      | `quality` | un paquet ne compile pas (services NestJS, application Next.js, contrats partagés) |
+
+`quality`, `tests` et `security` démarrent en parallèle ; `build` attend `quality` (inutile de construire un code qui ne passe pas le lint ni le typage) et `sonarcloud` attend les rapports de couverture de `tests`.
+
+## Rôle de chaque outil et indicateur mesuré
+
+| Outil                  | Job          | Rôle                                                                                                      | Indicateur qualité mesuré                                                                                                                                                        |
+| ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ESLint**             | `quality`    | Règles de code TypeScript et Next.js (variables inutilisées, mauvaises pratiques React, etc.)             | Respect des conventions de code : nombre d'erreurs de lint (doit être nul)                                                                                                       |
+| **Prettier**           | `quality`    | Formatage uniforme du code et de la documentation                                                         | Conformité du formatage (aucun fichier non formaté)                                                                                                                              |
+| **TypeScript** (`tsc`) | `quality`    | Vérification des types de tous les paquets, sans compilation                                              | Correction du typage : nombre d'erreurs de type (doit être nul)                                                                                                                  |
+| **Jest** (+ supertest) | `tests`      | Tests unitaires (`src/**/*.spec.ts`) et d'intégration (`test/**`) de chaque paquet                        | **Couverture de code** (lignes, branches, fonctions) et taux de réussite des tests                                                                                               |
+| **SonarCloud**         | `sonarcloud` | Analyse statique de tout le code (TypeScript, Dockerfile, manifestes Kubernetes) et suivi dans le temps   | **Dette technique** (code smells, temps de remédiation), bugs, vulnérabilités et points sensibles de sécurité, **couverture** et duplication, en particulier sur le nouveau code |
+| **Gitleaks**           | `security`   | Recherche de secrets (clés, jetons, mots de passe) dans tout l'historique Git                             | **Vulnérabilités** : nombre de secrets exposés (doit être nul)                                                                                                                   |
+| **pnpm audit**         | `security`   | Comparaison des dépendances de `pnpm-lock.yaml` avec la base d'avis de sécurité npm                       | **Vulnérabilités** des dépendances par niveau de sévérité ; échec sur `critical`                                                                                                 |
+| **Trivy** (fs)         | `security`   | Analyse du dépôt : dépendances (lockfile), secrets, erreurs de configuration (Dockerfile, Kubernetes)     | **Vulnérabilités** (CVE) et mauvaises configurations de sécurité ; échec sur `CRITICAL`                                                                                          |
+| **Trivy** (image)      | `security`   | Analyse de l'image Docker de catalog-service : paquets du système (Alpine) et dépendances Node embarquées | **Vulnérabilités** (CVE) de ce qui part réellement en production ; échec sur `CRITICAL`                                                                                          |
+| **pnpm build**         | `build`      | Compilation de tous les paquets (`nest build`, `next build`, `tsc`)                                       | Capacité à livrer : le code compile et produit ses artefacts                                                                                                                     |
+
+### Synthèse par indicateur
+
+| Indicateur         | Mesuré par                                                                                     | Où le consulter                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Couverture de code | Jest (rapports lcov), puis SonarCloud (global et nouveau code)                                 | artefact `coverage-lcov` de l'exécution, tableau de bord SonarCloud |
+| Dette technique    | SonarCloud (code smells, ratio de dette, note de maintenabilité)                               | tableau de bord SonarCloud                                          |
+| Vulnérabilités     | SonarCloud (code), Gitleaks (secrets), pnpm audit et Trivy (dépendances, image, configuration) | journaux du job `security`, tableau de bord SonarCloud              |
+| Conformité du code | ESLint, Prettier, TypeScript                                                                   | journaux du job `quality`                                           |
+
+## Détails
+
+### Couverture et SonarCloud
+
+- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/contracts`). L'application web n'a pas encore de tests.
+- Le rapporteur lcov est configuré avec `projectRoot: "../.."` (config `jest` de chaque `package.json`) : les chemins des fichiers sont relatifs à la racine du dépôt (`apps/catalog-service/src/...`). Sans cela, SonarCloud ne pourrait pas distinguer `src/app.module.ts` d'un service à l'autre.
+- Les rapports sont publiés en artefact `coverage-lcov` (conservé 14 jours), puis récupérés par le job `sonarcloud`.
+- La configuration de l'analyse est dans [`sonar-project.properties`](../sonar-project.properties) : organisation `joosxphh`, projet `Joosxphh_collector-shop`, sources, tests, chemins des rapports lcov.
+- `sonar.qualitygate.wait=true` fait attendre au job le résultat de la quality gate (« Sonar way ») et le fait échouer si elle n'est pas au vert : c'est ce qui la rend **bloquante**.
+- Le jeton est le secret de dépôt `SONAR_TOKEN`. Il n'est pas transmis aux PR venant d'un fork : pour elles, le job est ignoré.
+
+### Sécurité
+
+- **Gitleaks** s'exécute dans son image officielle, figée par digest, sur l'historique complet (`fetch-depth: 0`). Les secrets éventuels sont masqués dans les journaux (`--redact`).
+- **pnpm audit** n'échoue que sur une vulnérabilité de niveau `critical` ; les niveaux inférieurs sont affichés dans le journal.
+- **Trivy** (v0.77.0) analyse le dépôt, puis l'image `catalog-service` construite dans le job, et échoue sur toute vulnérabilité `CRITICAL`, corrigée ou non.
+- Les quatre contrôles s'exécutent même si l'un d'eux échoue (`if: !cancelled()`), pour avoir tous les résultats en une exécution.
+
+### Bonnes pratiques appliquées
+
+- **Versions figées** : chaque action est référencée par le SHA de son commit, la version en commentaire (`actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`). Un tag peut être déplacé vers un code malveillant, un SHA non. Les outils lancés hors action le sont aussi : Gitleaks par digest d'image, Trivy par numéro de version.
+- **Permissions minimales** : le jeton `GITHUB_TOKEN` n'a que `contents: read`, et `actions/checkout` ne conserve pas les identifiants (`persist-credentials: false`).
+- **Cache** : le magasin pnpm est mis en cache par `actions/setup-node` (clé dérivée de `pnpm-lock.yaml`) ; `pnpm install --frozen-lockfile` refuse un lockfile désynchronisé.
+- **Délais** : chaque job a un `timeout-minutes` pour ne pas bloquer un runner.
+
+## Reproduire en local
+
+```bash
+pnpm install --frozen-lockfile
+pnpm lint && pnpm format:check && pnpm typecheck   # quality
+pnpm test:cov                                       # tests
+pnpm build                                          # build
+pnpm audit --audit-level critical                   # security (dépendances)
+docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --severity CRITICAL --exit-code 1 /src
+```
+
+## Mettre à jour une action
+
+1. Relever la dernière version : `gh api repos/<propriétaire>/<action>/releases/latest --jq .tag_name`.
+2. Relever le SHA du commit correspondant : `gh api repos/<propriétaire>/<action>/commits/<tag> --jq .sha`.
+3. Remplacer le SHA et le commentaire de version dans `ci.yml`, puis vérifier le workflow (par exemple avec `actionlint`).
