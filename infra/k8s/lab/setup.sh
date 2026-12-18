@@ -86,6 +86,35 @@ helm install eg oci://docker.io/envoyproxy/gateway-helm \
   --wait
 kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
 
+log "Secret catalog-service (URL de connexion lues dans .env, jamais versionnées)"
+# Identifiants de développement de docker compose : .env, ou .env.example à défaut.
+ENV_FILE="${REPO_ROOT}/.env"
+[ -f "${ENV_FILE}" ] || ENV_FILE="${REPO_ROOT}/.env.example"
+# env_value <nom> : valeur de la variable dans ENV_FILE (dernière occurrence, sans guillemets).
+env_value() {
+  sed -n "s/^$1=//p" "${ENV_FILE}" | tail -n 1 | sed -E "s/^([\"'])(.*)\1$/\2/"
+}
+# Depuis le cluster, les services de docker compose sont joints via host.k3d.internal.
+to_cluster() { printf '%s' "$1" | sed -E 's/@(localhost|127\.0\.0\.1):/@host.k3d.internal:/'; }
+DATABASE_URL="$(to_cluster "$(env_value CATALOG_DATABASE_URL)")"
+AMQP_URL="$(to_cluster "$(env_value RABBITMQ_URL)")"
+AMQP_EXCHANGE="$(env_value RABBITMQ_EXCHANGE)"
+if [ -z "${DATABASE_URL}" ] || [ -z "${AMQP_URL}" ]; then
+  echo "CATALOG_DATABASE_URL et RABBITMQ_URL doivent être définies dans ${ENV_FILE}" >&2
+  exit 1
+fi
+# Fichier temporaire (supprimé avec CHART_DIR par le trap) plutôt que --from-literal :
+# les valeurs n'apparaissent pas dans la liste des processus.
+SECRET_ENV="${CHART_DIR}/catalog-service.env"
+(
+  umask 077
+  printf 'CATALOG_DATABASE_URL=%s\nRABBITMQ_URL=%s\nRABBITMQ_EXCHANGE=%s\n' \
+    "${DATABASE_URL}" "${AMQP_URL}" "${AMQP_EXCHANGE:-collector.events}" >"${SECRET_ENV}"
+)
+kubectl apply -f "${SCRIPT_DIR}/namespace.yaml"
+kubectl -n collector create secret generic catalog-service --from-env-file="${SECRET_ENV}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
 log "Déploiement des manifestes du labo"
 kubectl apply -k "${SCRIPT_DIR}"
 kubectl -n collector rollout status deployment/catalog-service --timeout=3m
