@@ -10,6 +10,9 @@ export interface MessagingConfig {
   outboxPollIntervalMs: number;
   outboxRetryDelayMs: number;
   outboxBatchSize: number;
+  /** Consommateurs : messages non acquittés par canal, délai avant de remettre un message en file. */
+  consumerPrefetch: number;
+  consumerRetryDelayMs: number;
 }
 
 function positiveInt(value: string | undefined, fallback: number, name: string): number {
@@ -35,5 +38,11 @@ export function readMessagingConfig(env: NodeJS.ProcessEnv = process.env): Messa
     ),
     outboxRetryDelayMs: positiveInt(env.OUTBOX_RETRY_DELAY_MS, 5_000, 'OUTBOX_RETRY_DELAY_MS'),
     outboxBatchSize: positiveInt(env.OUTBOX_BATCH_SIZE, 50, 'OUTBOX_BATCH_SIZE'),
+    consumerPrefetch: positiveInt(env.CONSUMER_PREFETCH, 10, 'CONSUMER_PREFETCH'),
+    consumerRetryDelayMs: positiveInt(
+      env.CONSUMER_RETRY_DELAY_MS,
+      1_000,
+      'CONSUMER_RETRY_DELAY_MS',
+    ),
   };
 }

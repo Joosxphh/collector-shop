@@ -1,0 +1,253 @@
+import { type CollectorEvent, createEvent, EventTypes } from '@collector/contracts';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { ArticleStatus } from '../src/articles/article-status';
+import { Article } from '../src/articles/article.entity';
+import type { Category } from '../src/categories/category.entity';
+import {
+  MODERATION_RESULTS_DLQ,
+  MODERATION_RESULTS_MAX_ATTEMPTS,
+} from '../src/moderation/moderation-results.consumer';
+import { ModerationResultsService } from '../src/moderation/moderation-results.service';
+import type { Shop } from '../src/shops/shop.entity';
+import { type CatalogDatabase, startCatalogDatabase } from './support/catalog-database';
+import { EventBus } from './support/event-bus';
+import { eventually } from './support/eventually';
+import { SELLER } from './support/identity';
+import { Seed } from './support/seed';
+import { CONTAINER_TIMEOUT, createTestApp, resetCatalog } from './support/test-app';
+
+const MODERATOR = 'moderateur-1';
+
+/** COL-15 : décisions de moderation-service (article.approved, article.rejected). */
+describe('Cycle de modération : décisions reçues par le catalogue', () => {
+  let database: CatalogDatabase;
+  let bus: EventBus;
+  let app: INestApplication;
+  let seed: Seed;
+  let shop: Shop;
+  let category: Category;
+
+  beforeAll(async () => {
+    [database, bus] = await Promise.all([startCatalogDatabase(), EventBus.start()]);
+    app = await createTestApp({ databaseUrl: database.url, rabbitmqUrl: bus.url });
+    seed = new Seed(app);
+  }, CONTAINER_TIMEOUT);
+
+  afterAll(async () => {
+    await app?.close();
+    await Promise.all([database?.container.stop(), bus?.stop()]);
+  });
+
+  beforeEach(async () => {
+    await resetCatalog(app);
+    await bus.clear();
+    await bus.getAll(MODERATION_RESULTS_DLQ);
+    shop = await seed.shop(SELLER['x-user-id'], 'Vinyles rares');
+    category = await seed.category('Vinyles');
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const http = () => request(app.getHttpServer());
+  const articles = () => app.get(DataSource).getRepository(Article);
+  const pending = () => seed.article(shop, category, { status: ArticleStatus.SOUMIS });
+
+  const approve = (articleId: string, correlationId?: string) =>
+    createEvent(
+      EventTypes.ARTICLE_APPROVED,
+      'moderation-service',
+      { articleId, moderatorId: MODERATOR },
+      correlationId ? { correlationId } : {},
+    );
+  const reject = (articleId: string, reason = 'Photos floues') =>
+    createEvent(EventTypes.ARTICLE_REJECTED, 'moderation-service', {
+      articleId,
+      moderatorId: MODERATOR,
+      reason,
+    });
+
+  const statusOf = (id: string) => articles().findOneByOrFail({ id });
+  const published = (events: CollectorEvent[], articleId: string) =>
+    events.filter((e) => e.type === 'article.published' && e.payload.articleId === articleId);
+  /** Contenu brut des messages en lettres mortes (retirés de la file), une fois leur nombre atteint. */
+  async function deadLetters(expected: number): Promise<string[]> {
+    await eventually(
+      () => bus.count(MODERATION_RESULTS_DLQ),
+      (count) => count === expected,
+    );
+    return bus.getAll(MODERATION_RESULTS_DLQ);
+  }
+  const eventIdOf = (content: string) => (JSON.parse(content) as CollectorEvent).eventId;
+
+  it('parcours complet : soumission, approbation, publication de l’article', async () => {
+    // Étant donné un article soumis par un vendeur
+    const { body } = await http()
+      .post('/articles')
+      .set(SELLER)
+      .send({
+        shopId: shop.id,
+        categoryId: category.id,
+        title: 'Vinyle original de 1969',
+        description: 'Pressage original, pochette en très bon état.',
+        priceCents: 45_000,
+        shippingCents: 1_200,
+        photoUrls: ['https://images.collector.test/vinyle.jpg'],
+      })
+      .expect(201);
+    const submitted = await bus.waitFor(
+      'article.submitted',
+      (e) => e.payload.articleId === body.id,
+    );
+
+    // Quand moderation-service l'approuve
+    await bus.publish(approve(body.id, submitted.eventId));
+
+    // Alors l'article est publié et visible dans le catalogue public
+    const article = await eventually(
+      () => statusOf(body.id),
+      (a) => a.status === ArticleStatus.PUBLIE,
+    );
+    expect(article).toMatchObject({
+      publishedAt: expect.any(Date),
+      moderatedAt: expect.any(Date),
+      moderatorId: MODERATOR,
+      rejectionReason: null,
+    });
+    await http().get(`/articles/${body.id}`).expect(200);
+
+    // Et article.published est émis, corrélé à la soumission
+    const event = await bus.waitFor('article.published', (e) => e.payload.articleId === body.id);
+    expect(event).toMatchObject({
+      source: 'catalog-service',
+      correlationId: submitted.eventId,
+      payload: {
+        articleId: body.id,
+        sellerId: SELLER['x-user-id'],
+        publishedAt: article.publishedAt?.toISOString(),
+      },
+    });
+  });
+
+  it('rejette un article : statut REJETE, motif conservé, rien n’est publié', async () => {
+    const article = await pending();
+
+    await bus.publish(reject(article.id, 'Contrefaçon probable'));
+
+    const rejected = await eventually(
+      () => statusOf(article.id),
+      (a) => a.status === ArticleStatus.REJETE,
+    );
+    expect(rejected).toMatchObject({
+      publishedAt: null,
+      moderatorId: MODERATOR,
+      rejectionReason: 'Contrefaçon probable',
+    });
+    await http().get(`/articles/${article.id}`).expect(404);
+    expect(published(await bus.settle(), article.id)).toHaveLength(0);
+  });
+
+  it('traite un message en double une seule fois : un seul article.published', async () => {
+    const article = await pending();
+    const decision = approve(article.id);
+
+    await bus.publish(decision);
+    await bus.publish(decision);
+
+    await bus.waitFor('article.published', (e) => e.payload.articleId === article.id);
+    expect(published(await bus.settle(1_500), article.id)).toHaveLength(1);
+    expect(await bus.count(MODERATION_RESULTS_DLQ)).toBe(0);
+  });
+
+  it('envoie en lettres mortes un message invalide, sans bloquer les suivants', async () => {
+    const article = await pending();
+
+    const notUuid = { ...approve(article.id), payload: { articleId: 'pas-un-uuid' } };
+    await bus.publishRaw('article.approved', Buffer.from('{pas du json'));
+    await bus.publish(notUuid);
+    await bus.publish(approve(article.id));
+
+    await eventually(
+      () => statusOf(article.id),
+      (a) => a.status === ArticleStatus.PUBLIE,
+    );
+    expect(await deadLetters(2)).toEqual(['{pas du json', JSON.stringify(notUuid)]);
+  });
+
+  it('envoie en lettres mortes une décision sur un article inconnu', async () => {
+    const decision = approve('7f1d9a52-1111-4222-8333-944455556666');
+
+    await bus.publish(decision);
+
+    const [dead] = await deadLetters(1);
+    expect(eventIdOf(dead)).toBe(decision.eventId);
+  });
+
+  it('envoie en lettres mortes une décision contraire, sans changer l’article', async () => {
+    const article = await seed.article(shop, category, { status: ArticleStatus.PUBLIE });
+    const decision = reject(article.id);
+
+    await bus.publish(decision);
+
+    const [dead] = await deadLetters(1);
+    expect(eventIdOf(dead)).toBe(decision.eventId);
+    expect((await statusOf(article.id)).status).toBe(ArticleStatus.PUBLIE);
+  });
+
+  it(
+    'remet en file après un échec passager, puis l’envoie en lettres mortes au dernier essai',
+    async () => {
+      const article = await pending();
+      const apply = jest
+        .spyOn(app.get(ModerationResultsService), 'apply')
+        .mockRejectedValue(new Error('base indisponible'));
+      const decision = approve(article.id);
+
+      await bus.publish(decision);
+
+      const [dead] = await deadLetters(1);
+      expect(eventIdOf(dead)).toBe(decision.eventId);
+      expect(apply).toHaveBeenCalledTimes(MODERATION_RESULTS_MAX_ATTEMPTS);
+      expect((await statusOf(article.id)).status).toBe(ArticleStatus.SOUMIS);
+    },
+    CONTAINER_TIMEOUT,
+  );
+
+  it('réussit au nouvel essai si l’échec était passager', async () => {
+    const article = await pending();
+    const service = app.get(ModerationResultsService);
+    const original = service.apply.bind(service);
+    jest
+      .spyOn(service, 'apply')
+      .mockRejectedValueOnce(new Error('base indisponible'))
+      .mockImplementation(original);
+
+    await bus.publish(approve(article.id));
+
+    await eventually(
+      () => statusOf(article.id),
+      (a) => a.status === ArticleStatus.PUBLIE,
+    );
+    expect(await bus.count(MODERATION_RESULTS_DLQ)).toBe(0);
+  });
+
+  it(
+    'reprend la consommation après un redémarrage de RabbitMQ',
+    async () => {
+      const article = await pending();
+
+      await bus.stopBroker();
+      await bus.startBroker();
+      await bus.publish(approve(article.id));
+
+      await eventually(
+        () => statusOf(article.id),
+        (a) => a.status === ArticleStatus.PUBLIE,
+        20_000,
+      );
+      await bus.waitFor('article.published', (e) => e.payload.articleId === article.id, 20_000);
+    },
+    CONTAINER_TIMEOUT,
+  );
+});

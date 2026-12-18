@@ -6,6 +6,7 @@ import type { Category } from '../src/categories/category.entity';
 import type { Shop } from '../src/shops/shop.entity';
 import { type CatalogDatabase, startCatalogDatabase } from './support/catalog-database';
 import { EventBus } from './support/event-bus';
+import { eventually } from './support/eventually';
 import { SELLER } from './support/identity';
 import { Seed } from './support/seed';
 import { CONTAINER_TIMEOUT, createTestApp, resetCatalog } from './support/test-app';
@@ -54,21 +55,6 @@ describe('Outbox : publication fiable des événements', () => {
         photoUrls: ['https://images.collector.test/affiche.jpg'],
       })
       .expect(201);
-
-  /** Attend qu'une condition sur la base soit vraie. */
-  async function eventually<T>(read: () => Promise<T>, accept: (value: T) => boolean) {
-    const deadline = Date.now() + 15_000;
-    for (;;) {
-      const value = await read();
-      if (accept(value)) {
-        return value;
-      }
-      if (Date.now() > deadline) {
-        throw new Error(`Condition non atteinte, dernière valeur : ${JSON.stringify(value)}`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
 
   it('enregistre l’événement avec l’article, puis le marque envoyé après confirmation', async () => {
     const { body } = await submit();

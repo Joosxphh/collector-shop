@@ -9,6 +9,8 @@ describe('readMessagingConfig', () => {
       outboxPollIntervalMs: 1_000,
       outboxRetryDelayMs: 5_000,
       outboxBatchSize: 50,
+      consumerPrefetch: 10,
+      consumerRetryDelayMs: 1_000,
     });
   });
 
@@ -19,12 +21,14 @@ describe('readMessagingConfig', () => {
         RABBITMQ_EXCHANGE: 'autre.exchange',
         OUTBOX_POLL_INTERVAL_MS: '200',
         OUTBOX_BATCH_SIZE: '5',
+        CONSUMER_PREFETCH: '3',
       }),
     ).toMatchObject({
       url: 'amqp://u:p@broker:5672',
       exchange: 'autre.exchange',
       outboxPollIntervalMs: 200,
       outboxBatchSize: 5,
+      consumerPrefetch: 3,
     });
   });
 

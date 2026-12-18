@@ -25,6 +25,7 @@ export async function createTestApp(options: TestAppOptions): Promise<INestAppli
   process.env.OUTBOX_POLL_INTERVAL_MS = '200';
   process.env.OUTBOX_RETRY_DELAY_MS = '300';
   process.env.AMQP_RECONNECT_DELAY_MS = '300';
+  process.env.CONSUMER_RETRY_DELAY_MS = '200';
 
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (options.customize) {

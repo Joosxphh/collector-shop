@@ -70,6 +70,16 @@ export class Article {
   @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
   publishedAt!: Date | null;
 
+  /** Décision de modération (COL-15) : date, modérateur et, en cas de rejet, motif. */
+  @Column({ name: 'moderated_at', type: 'timestamptz', nullable: true })
+  moderatedAt!: Date | null;
+
+  @Column({ name: 'moderator_id', type: 'varchar', length: 64, nullable: true })
+  moderatorId!: string | null;
+
+  @Column({ name: 'rejection_reason', type: 'text', nullable: true })
+  rejectionReason!: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
