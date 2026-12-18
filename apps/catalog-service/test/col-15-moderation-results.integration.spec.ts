@@ -241,12 +241,18 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
       await bus.startBroker();
       await bus.publish(approve(article.id));
 
-      await eventually(
+      const republished = await eventually(
         () => statusOf(article.id),
         (a) => a.status === ArticleStatus.PUBLIE,
         20_000,
       );
-      await bus.waitFor('article.published', (e) => e.payload.articleId === article.id, 20_000);
+      expect(republished.publishedAt).toEqual(expect.any(Date));
+      const event = await bus.waitFor(
+        'article.published',
+        (e) => e.payload.articleId === article.id,
+        20_000,
+      );
+      expect(event.source).toBe('catalog-service');
     },
     CONTAINER_TIMEOUT,
   );
