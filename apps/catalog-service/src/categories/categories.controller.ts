@@ -1,29 +1,32 @@
-import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/gateway-identity';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator';
+import { CategoriesService } from './categories.service';
+import type { Category } from './category.entity';
+import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
 
-export interface Category {
-  id: string;
-  name: string;
-  createdBy: string;
-}
-
-/**
- * Endpoint de test de l'autorisation (COL-29) : la création de catégorie est réservée aux
- * administrateurs. Pas de persistance pour l'instant.
- */
+/** US-03 (COL-11) : catégories. Lecture publique, écriture réservée à admin. */
 @Controller('categories')
 export class CategoriesController {
+  constructor(private readonly categories: CategoriesService) {}
+
+  @Get()
+  findAll(): Promise<Category[]> {
+    return this.categories.findAll();
+  }
+
   @Post()
-  @HttpCode(201)
   @Roles('admin')
-  create(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser): Category {
-    const name = (body as { name?: unknown } | undefined)?.name;
-    if (typeof name !== 'string' || name.trim() === '') {
-      throw new BadRequestException('Le champ "name" est obligatoire');
-    }
-    return { id: randomUUID(), name: name.trim(), createdBy: user.id };
+  create(@Body() dto: CreateCategoryDto): Promise<Category> {
+    return this.categories.create(dto);
+  }
+
+  @Patch(':id')
+  @Roles('admin')
+  update(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: UpdateCategoryDto,
+  ): Promise<Category> {
+    return this.categories.update(id, dto);
   }
 }

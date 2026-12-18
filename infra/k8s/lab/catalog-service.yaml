@@ -25,6 +25,10 @@ spec:
           env:
             - name: CATALOG_SERVICE_PORT
               value: '3001'
+          # CATALOG_DATABASE_URL ; les migrations sont appliquées au démarrage.
+          envFrom:
+            - secretRef:
+                name: catalog-service
           ports:
             - name: http
               containerPort: 3001

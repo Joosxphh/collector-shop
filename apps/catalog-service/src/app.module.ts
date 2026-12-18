@@ -1,9 +1,24 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ArticlesModule } from './articles/articles.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { catalogDataSourceOptions } from './database/database.config';
 import { HealthModule } from './health/health.module';
+import { ModerationModule } from './moderation/moderation.module';
+import { ShopsModule } from './shops/shops.module';
 
 @Module({
-  imports: [AuthModule, HealthModule, CategoriesModule],
+  imports: [
+    // Options lues à l'initialisation du module (et non à l'import du fichier) : les tests
+    // d'intégration fixent CATALOG_DATABASE_URL juste avant de créer l'application.
+    TypeOrmModule.forRootAsync({ useFactory: () => catalogDataSourceOptions() }),
+    AuthModule,
+    HealthModule,
+    CategoriesModule,
+    ShopsModule,
+    ArticlesModule,
+    ModerationModule,
+  ],
 })
 export class AppModule {}

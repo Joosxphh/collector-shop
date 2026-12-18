@@ -3,7 +3,8 @@
 # catalog-service exposé sur http://localhost:8080/api/catalog.
 #
 # Usage : infra/k8s/lab/setup.sh
-# Prérequis : docker, k3d (v5), kubectl, helm (v3.8+ pour les charts OCI), curl.
+# Prérequis : docker, k3d (v5), kubectl, helm (v3.8+ pour les charts OCI), curl, et
+# l'infrastructure de développement démarrée (pnpm infra:up : PostgreSQL, RabbitMQ, Keycloak).
 set -euo pipefail
 
 CLUSTER_NAME="collector-lab"
@@ -12,7 +13,8 @@ IMAGE="collector/catalog-service:dev"
 HTTP_PORT="8080"
 HTTPS_PORT="8443"
 KEYCLOAK_PORT="${KEYCLOAK_PORT:-8180}"
-RELAY_NAME="${CLUSTER_NAME}-keycloak-relay"
+POSTGRES_PORT="${POSTGRES_PORT:-5433}"
+RABBITMQ_PORT="${RABBITMQ_PORT:-5673}"
 RELAY_IMAGE="alpine/socat:1.8.0.3"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,16 +39,25 @@ k3d cluster create "${CLUSTER_NAME}" \
   --wait
 kubectl config use-context "${CONTEXT}"
 
-log "Relais host.k3d.internal:${KEYCLOAK_PORT} -> Keycloak (127.0.0.1:${KEYCLOAK_PORT})"
-# Keycloak (docker compose) n'est publié que sur 127.0.0.1 de l'hôte. Depuis le cluster,
-# host.k3d.internal pointe vers la passerelle du réseau Docker de k3d : on y ouvre un relais
-# TCP lié à cette seule adresse, sans exposer Keycloak sur le réseau local.
+log "Relais host.k3d.internal -> services de docker compose (Keycloak, PostgreSQL, RabbitMQ)"
+# Keycloak, PostgreSQL et RabbitMQ (docker compose) ne sont publiés que sur 127.0.0.1 de l'hôte.
+# Depuis le cluster, host.k3d.internal pointe vers la passerelle du réseau Docker de k3d :
+# on y ouvre un relais TCP par service, lié à cette seule adresse, sans rien exposer sur
+# le réseau local.
 K3D_GATEWAY_IP="$(docker network inspect "k3d-${CLUSTER_NAME}" --format '{{(index .IPAM.Config 0).Gateway}}')"
-docker rm -f "${RELAY_NAME}" >/dev/null 2>&1 || true
-docker run -d --name "${RELAY_NAME}" --network host --restart unless-stopped \
-  "${RELAY_IMAGE}" \
-  "TCP-LISTEN:${KEYCLOAK_PORT},bind=${K3D_GATEWAY_IP},fork,reuseaddr" \
-  "TCP:127.0.0.1:${KEYCLOAK_PORT}" >/dev/null
+# relay <nom> <port> : host.k3d.internal:<port> -> 127.0.0.1:<port>
+relay() {
+  local name="${CLUSTER_NAME}-$1-relay" port="$2"
+  docker rm -f "${name}" >/dev/null 2>&1 || true
+  docker run -d --name "${name}" --network host --restart unless-stopped \
+    "${RELAY_IMAGE}" \
+    "TCP-LISTEN:${port},bind=${K3D_GATEWAY_IP},fork,reuseaddr" \
+    "TCP:127.0.0.1:${port}" >/dev/null
+  echo "${name} : ${K3D_GATEWAY_IP}:${port} -> 127.0.0.1:${port}"
+}
+relay keycloak "${KEYCLOAK_PORT}"
+relay postgres "${POSTGRES_PORT}"
+relay rabbitmq "${RABBITMQ_PORT}"
 
 log "Construction et import de l'image ${IMAGE}"
 docker build -f "${REPO_ROOT}/apps/catalog-service/Dockerfile" -t "${IMAGE}" "${REPO_ROOT}"
@@ -74,6 +85,35 @@ helm install eg oci://docker.io/envoyproxy/gateway-helm \
   --set crds.enabled=false \
   --wait
 kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
+
+log "Secret catalog-service (URL de connexion lues dans .env, jamais versionnées)"
+# Identifiants de développement de docker compose : .env, ou .env.example à défaut.
+ENV_FILE="${REPO_ROOT}/.env"
+[[ -f "${ENV_FILE}" ]] || ENV_FILE="${REPO_ROOT}/.env.example"
+# env_value <nom> : valeur de la variable dans ENV_FILE (dernière occurrence, sans guillemets).
+env_value() {
+  sed -n "s/^$1=//p" "${ENV_FILE}" | tail -n 1 | sed -E "s/^([\"'])(.*)\1$/\2/"
+}
+# Depuis le cluster, les services de docker compose sont joints via host.k3d.internal.
+to_cluster() { printf '%s' "$1" | sed -E 's/@(localhost|127\.0\.0\.1):/@host.k3d.internal:/'; }
+DATABASE_URL="$(to_cluster "$(env_value CATALOG_DATABASE_URL)")"
+AMQP_URL="$(to_cluster "$(env_value RABBITMQ_URL)")"
+AMQP_EXCHANGE="$(env_value RABBITMQ_EXCHANGE)"
+if [[ -z "${DATABASE_URL}" || -z "${AMQP_URL}" ]]; then
+  echo "CATALOG_DATABASE_URL et RABBITMQ_URL doivent être définies dans ${ENV_FILE}" >&2
+  exit 1
+fi
+# Fichier temporaire (supprimé avec CHART_DIR par le trap) plutôt que --from-literal :
+# les valeurs n'apparaissent pas dans la liste des processus.
+SECRET_ENV="${CHART_DIR}/catalog-service.env"
+(
+  umask 077
+  printf 'CATALOG_DATABASE_URL=%s\nRABBITMQ_URL=%s\nRABBITMQ_EXCHANGE=%s\n' \
+    "${DATABASE_URL}" "${AMQP_URL}" "${AMQP_EXCHANGE:-collector.events}" >"${SECRET_ENV}"
+)
+kubectl apply -f "${SCRIPT_DIR}/namespace.yaml"
+kubectl -n collector create secret generic catalog-service --from-env-file="${SECRET_ENV}" \
+  --dry-run=client -o yaml | kubectl apply -f -
 
 log "Déploiement des manifestes du labo"
 kubectl apply -k "${SCRIPT_DIR}"

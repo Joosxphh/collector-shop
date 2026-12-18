@@ -354,3 +354,12 @@ Conditions et suites à prévoir :
 2. garder une NetworkPolicy par service, puis étudier le mTLS entre Envoy et les services ;
 3. ajouter le listener HTTPS (8443) et mesurer de nouveau la latence avec TLS ;
 4. superviser Envoy Gateway (ADR 0009) et fixer le nom du Service des proxys via une ressource `EnvoyProxy`.
+
+## 9. Évolutions du labo après COL-29
+
+Les résultats des sections 5 à 8 sont ceux de l'expérimentation et restent valables. Le labo a ensuite évolué avec l'implémentation du catalog-service (COL-11 à COL-14) ; relancer les scripts donne donc des sorties différentes de celles reproduites plus haut.
+
+- **Persistance.** Le service utilise le PostgreSQL de `docker-compose.yml` (schéma `catalog`, utilisateur `catalog_user`) et publie ses événements sur le RabbitMQ de `docker-compose.yml`. `setup.sh` crée un relais socat par service (`keycloak`, `postgres`, `rabbitmq`), sur le modèle de celui de Keycloak ; les URL de connexion sont dans le Secret `catalog-service`, créé par `setup.sh` à partir de `.env` (ou de `.env.example`) et jamais versionné (identifiants de développement).
+- **Routes publiques.** En plus de `/api/catalog/health`, les lectures `GET /api/catalog/categories` et `GET /api/catalog/articles` passent sans jeton (route `catalog-service-public`, en-têtes `x-user-*` retirés). Toutes les autres requêtes restent soumises à la SecurityPolicy.
+- **`test-auth.sh`.** Les catégories étant persistées et uniques, chaque exécution crée un nom distinct. Le script compte désormais 19 vérifications : les cas de COL-29, les lectures publiques et un parcours vendeur via la gateway (création de boutique, soumission d'article 403, 400 puis 201, article absent du catalogue public, réception de l'événement `article.submitted` dans une file temporaire de RabbitMQ).
+- **`bench-latency.sh`.** Pour la même raison, la requête mesurée est un `PATCH` idempotent d'une catégorie dédiée (« Bench latence »), attendu en 200, au lieu du `POST` (201) de la mesure d'origine. Le chemin réseau et le contrôle JWT mesurés sont identiques ; l'écriture en base ajoute en revanche le même coût fixe aux deux configurations.

@@ -81,6 +81,12 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
 
+catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les décisions de modération (`article.approved`, `article.rejected`) depuis la file quorum durable `catalog.moderation-results`, avec acquittement manuel :
+
+- un message invalide, visant un article inconnu ou contraire à une décision déjà appliquée part aussitôt dans `catalog.moderation-results.dlq` ;
+- un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
+- un message en double est acquitté sans effet.
+
 ## Flux Git
 
 Le dépôt suit un flux à trois niveaux : `feature -> develop -> main`.

@@ -15,6 +15,7 @@ Chaque décision structurante est consignée dans un fichier Markdown numéroté
 | 0009 | [Prometheus et Grafana pour l'observabilité](0009-prometheus-grafana.md)             | Acceptée          |
 | 0010 | [Envoy Gateway (Gateway API) comme point d'entrée du cluster](0010-envoy-gateway.md) | Acceptée (COL-29) |
 | 0011 | [Flux Git feature, develop et main](0011-flux-git.md)                                | Acceptée          |
+| 0012 | [Pattern outbox pour publier les événements](0012-outbox-publication-evenements.md)  | Acceptée (COL-14) |
 
 ## Ajouter un ADR
 
