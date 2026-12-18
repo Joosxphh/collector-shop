@@ -154,9 +154,9 @@ check "article soumis absent du catalogue public" 404 service '"statusCode":404'
 sleep 1
 EVENTS="$(rabbitmq POST "/queues/%2F/${EVENT_QUEUE}/get" \
   '{"count":10,"ackmode":"ack_requeue_false","encoding":"auto"}' | jq -c '[.[].payload | fromjson]')"
-if [ "$(jq -r --arg id "${ARTICLE_ID}" \
+if [[ "$(jq -r --arg id "${ARTICLE_ID}" \
   'length == 1 and .[0].type == "article.submitted" and .[0].payload.articleId == $id' \
-  <<<"${EVENTS}")" = true ]; then
+  <<<"${EVENTS}")" == true ]]; then
   passed=$((passed + 1))
   printf '  OK    %-58s %s\n' "événement article.submitted reçu sur RabbitMQ" "1 message"
 else

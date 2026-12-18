@@ -89,7 +89,7 @@ kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for
 log "Secret catalog-service (URL de connexion lues dans .env, jamais versionnées)"
 # Identifiants de développement de docker compose : .env, ou .env.example à défaut.
 ENV_FILE="${REPO_ROOT}/.env"
-[ -f "${ENV_FILE}" ] || ENV_FILE="${REPO_ROOT}/.env.example"
+[[ -f "${ENV_FILE}" ]] || ENV_FILE="${REPO_ROOT}/.env.example"
 # env_value <nom> : valeur de la variable dans ENV_FILE (dernière occurrence, sans guillemets).
 env_value() {
   sed -n "s/^$1=//p" "${ENV_FILE}" | tail -n 1 | sed -E "s/^([\"'])(.*)\1$/\2/"
@@ -99,7 +99,7 @@ to_cluster() { printf '%s' "$1" | sed -E 's/@(localhost|127\.0\.0\.1):/@host.k3d
 DATABASE_URL="$(to_cluster "$(env_value CATALOG_DATABASE_URL)")"
 AMQP_URL="$(to_cluster "$(env_value RABBITMQ_URL)")"
 AMQP_EXCHANGE="$(env_value RABBITMQ_EXCHANGE)"
-if [ -z "${DATABASE_URL}" ] || [ -z "${AMQP_URL}" ]; then
+if [[ -z "${DATABASE_URL}" || -z "${AMQP_URL}" ]]; then
   echo "CATALOG_DATABASE_URL et RABBITMQ_URL doivent être définies dans ${ENV_FILE}" >&2
   exit 1
 fi

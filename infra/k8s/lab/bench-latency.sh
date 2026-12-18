@@ -76,11 +76,14 @@ measure() {
 
 IDENTITY=(-H 'x-user-id: bench' -H "x-user-roles: ${ADMIN_ROLES_B64}")
 
+# Trafic interne au cluster du labo, sans TLS (le listener HTTPS viendra avec le TLS, voir
+# gateway.yaml) : les URL http ci-dessous sont marquées NOSONAR pour cette raison.
+CREATE_ARGS=(-s -o /dev/null -X POST "${IDENTITY[@]}" -H 'Content-Type: application/json'
+  --data "{\"name\":\"${BENCH_CATEGORY}\"}")
+
 # Catégorie mesurée : créée au premier passage (409 ensuite), puis retrouvée par son nom.
-kubectl -n "${NS_GW}" exec "${POD}" -- curl -s -o /dev/null -X POST "${IDENTITY[@]}" \
-  -H 'Content-Type: application/json' --data "{\"name\":\"${BENCH_CATEGORY}\"}" \
-  http://catalog-service.collector/categories
-CATEGORY_ID="$(kubectl -n "${NS_GW}" exec "${POD}" -- curl -s http://catalog-service.collector/categories |
+kubectl -n "${NS_GW}" exec "${POD}" -- curl "${CREATE_ARGS[@]}" http://catalog-service.collector/categories # NOSONAR labo sans TLS
+CATEGORY_ID="$(kubectl -n "${NS_GW}" exec "${POD}" -- curl -s http://catalog-service.collector/categories | # NOSONAR labo sans TLS
   jq -r --arg name "${BENCH_CATEGORY}" '.[] | select(.name == $name) | .id')"
 DIRECT_URL="http://catalog-service.collector/categories/${CATEGORY_ID}"
 GATEWAY_URL="http://${ENVOY_SVC}.${NS_GW}/api/catalog/categories/${CATEGORY_ID}"
@@ -93,7 +96,7 @@ measure "C gw+JWT" "${GATEWAY_URL}" -H "Authorization: Bearer ${TOKEN}"
 kubectl delete -f "${SCRIPT_DIR}/securitypolicy-catalog.yaml" >/dev/null
 # Attendre que la route ne soit plus protégée (200 sans jeton).
 for _ in $(seq 1 30); do
-  [ "$(series 1 "${GATEWAY_URL}" "${IDENTITY[@]}" | cut -d' ' -f1)" = "200" ] && break
+  [[ "$(series 1 "${GATEWAY_URL}" "${IDENTITY[@]}" | cut -d' ' -f1)" == "200" ]] && break # NOSONAR labo sans TLS
   sleep 1
 done
 measure "B gateway" "${GATEWAY_URL}" "${IDENTITY[@]}"
