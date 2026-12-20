@@ -82,7 +82,26 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.review_required`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
 
-La connexion RabbitMQ, l'outbox et la stratégie de consommation sont communes aux services (`packages/messaging`, [ADR 0013](docs/adr/0013-paquet-messagerie-partage.md)).
+Principaux payloads :
+
+| Événement                 | Contenu                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `article.submitted`       | `articleId`, `sellerId`, `title`, `description`, `categoryId`, `photoUrls` (liste), `price` |
+| `article.approved`        | `articleId`, `moderatorId`                                                                  |
+| `article.rejected`        | `articleId`, `moderatorId`, `reasons` (liste d'au moins un motif)                           |
+| `article.review_required` | `articleId`, `reasons` (liste d'au moins une raison)                                        |
+| `fraud.alert`             | `sellerId`, `articleId` (facultatif), `severity`, `reason`                                  |
+
+Les motifs connus sont dans `RejectionReasons` et `FraudReasons` ; un consommateur doit accepter un motif qu'il ne connaît pas.
+
+Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013-paquet-messagerie-partage.md)) fournit aux services NestJS ce qui leur est commun :
+
+- `MessagingModule` : connexion RabbitMQ rouverte automatiquement et publication confirmée ;
+- `OutboxModule`, `enqueueEvent` et `OutboxEvent` : outbox transactionnelle et son relais (chaque service crée la table `outbox_events` dans son schéma par une migration) ;
+- `QueueConsumer` : classe de base d'un consommateur (file quorum, essais, lettres mortes) ;
+- `parseEnvelope` et `UnprocessableMessageError` : validation des messages reçus.
+
+Après une modification de `packages/contracts` ou de `packages/messaging`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
 
 catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles`. Dans les deux cas, l'acquittement est manuel :
 
@@ -90,7 +109,7 @@ catalog-service publie ses événements par une outbox transactionnelle ([ADR 00
 - un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
 - un message en double est acquitté sans effet.
 
-Une file n'existe qu'après le premier démarrage de son service : un événement publié avant n'est pas conservé pour lui. Au tout premier déploiement, démarrer moderation-service avant d'ouvrir la soumission d'articles.
+La file `moderation.articles` est aussi déclarée par catalog-service avant son premier envoi (`PREDECLARED_QUEUES` dans `packages/contracts`) : un article soumis avant le premier démarrage de moderation-service y attend son contrôle.
 
 ### Modération automatique (US-07, US-08)
 
@@ -102,7 +121,7 @@ Une file n'existe qu'après le premier démarrage de son service : un événemen
 | Ni email ni téléphone français (titre, description)         | `article.rejected`, motif `COORDONNEES_PERSONNELLES`        |
 | Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
 
-Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; tant que la catégorie n'en a aucun, le contrôle du prix ne s'applique pas.
+Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; le contrôle du prix ne s'applique qu'à partir de 5 articles approuvés dans la catégorie (`MODERATION_MIN_APPROVED_ARTICLES`).
 
 ## Flux Git
 

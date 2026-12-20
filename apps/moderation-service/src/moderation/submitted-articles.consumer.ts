@@ -1,12 +1,10 @@
-import { EventTypes } from '@collector/contracts';
+import { MODERATION_ARTICLES_QUEUE } from '@collector/contracts';
 import { deadLetterQueue, MessagingService, QueueConsumer } from '@collector/messaging';
 import { Injectable } from '@nestjs/common';
 import { parseArticleSubmitted } from './article-submitted';
 import { ModerationService } from './moderation.service';
 
-/** File durable des articles à contrôler. */
-export const SUBMITTED_ARTICLES_QUEUE = 'moderation.articles';
-export const SUBMITTED_ARTICLES_DLQ = deadLetterQueue(SUBMITTED_ARTICLES_QUEUE);
+export const SUBMITTED_ARTICLES_DLQ = deadLetterQueue(MODERATION_ARTICLES_QUEUE.name);
 
 /** Consommateur de article.submitted (US-07) ; essais et acquittement : QueueConsumer. */
 @Injectable()
@@ -15,10 +13,7 @@ export class SubmittedArticlesConsumer extends QueueConsumer {
     messaging: MessagingService,
     private readonly moderation: ModerationService,
   ) {
-    super(messaging, {
-      name: SUBMITTED_ARTICLES_QUEUE,
-      bindings: [EventTypes.ARTICLE_SUBMITTED],
-    });
+    super(messaging, MODERATION_ARTICLES_QUEUE);
   }
 
   protected async process(content: Buffer): Promise<void> {

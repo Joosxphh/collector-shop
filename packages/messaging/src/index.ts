@@ -10,3 +10,4 @@ export * from './outbox-relay.service';
 export * from './outbox.module';
 export * from './queue-consumer';
 export * from './rabbitmq-event-publisher';
+export * from './topology';

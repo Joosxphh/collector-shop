@@ -1,0 +1,21 @@
+import { EventTypes, type EventType } from './event-types';
+
+/** File d'un service consommateur. */
+export interface ConsumerQueue {
+  /** Nom de la file quorum durable ; ses lettres mortes vont dans <nom>.dlq. */
+  name: string;
+  /** Types d'événements (clés de routage) que la file reçoit. */
+  bindings: readonly EventType[];
+}
+
+/** Articles à contrôler par moderation-service. */
+export const MODERATION_ARTICLES_QUEUE: ConsumerQueue = {
+  name: 'moderation.articles',
+  bindings: [EventTypes.ARTICLE_SUBMITTED],
+};
+
+/**
+ * Files déclarées aussi par les services qui publient, avant leur premier envoi : leurs
+ * événements sont conservés même si le consommateur n'a encore jamais démarré.
+ */
+export const PREDECLARED_QUEUES: readonly ConsumerQueue[] = [MODERATION_ARTICLES_QUEUE];

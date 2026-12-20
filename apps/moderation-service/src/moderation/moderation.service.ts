@@ -11,6 +11,7 @@ import { SERVICE_NAME } from '../service.constants';
 import type { ArticleSubmitted } from './article-submitted';
 import { FraudAlert } from './fraud-alert.entity';
 import { ModerationDecision } from './moderation-decision.entity';
+import { readModerationConfig } from './moderation.config';
 import { moderate, ModerationOutcome, type Verdict } from './moderation-rules';
 import { ObservedPrice } from './observed-price.entity';
 
@@ -26,6 +27,8 @@ export const AUTOMATIC_MODERATOR = 'moderation-automatique';
  */
 @Injectable()
 export class ModerationService {
+  private readonly config = readModerationConfig();
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly outbox: OutboxRelay,
@@ -35,7 +38,7 @@ export class ModerationService {
     const article = event.payload;
 
     const outcome = await this.dataSource.transaction(async (manager) => {
-      const medianCents = await categoryMedian(manager, article);
+      const medianCents = await categoryMedian(manager, article, this.config.minApprovedArticles);
       const verdict = moderate(article, medianCents);
 
       const inserted = await manager
@@ -95,18 +98,23 @@ export class ModerationService {
   }
 }
 
-/** Prix médian des articles approuvés de la catégorie, hors l'article contrôlé. */
+/**
+ * Prix médian des articles approuvés de la catégorie, hors l'article contrôlé ; null s'ils
+ * sont moins de minArticles, la médiane n'étant alors pas représentative.
+ */
 async function categoryMedian(
   manager: EntityManager,
   { articleId, categoryId }: ArticleSubmittedPayload,
+  minArticles: number,
 ): Promise<number | null> {
   const row = await manager
     .createQueryBuilder(ObservedPrice, 'observed')
     .select('percentile_cont(0.5) WITHIN GROUP (ORDER BY observed.priceCents)', 'median')
+    .addSelect('COUNT(*)::int', 'count')
     .where('observed.categoryId = :categoryId', { categoryId })
     .andWhere('observed.articleId <> :articleId', { articleId })
-    .getRawOne<{ median: number | null }>();
-  return row?.median ?? null;
+    .getRawOne<{ median: number | null; count: number }>();
+  return row && row.count >= minArticles ? row.median : null;
 }
 
 /** Événements annonçant le résultat du contrôle. */

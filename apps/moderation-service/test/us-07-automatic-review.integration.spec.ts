@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { type ArticleSubmittedPayload, createEvent, EventTypes } from '@collector/contracts';
+import {
+  type ArticleSubmittedPayload,
+  createEvent,
+  EventTypes,
+  MODERATION_ARTICLES_QUEUE,
+} from '@collector/contracts';
 import { CONSUMER_MAX_ATTEMPTS } from '@collector/messaging';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -7,10 +12,7 @@ import { FraudAlert } from '../src/moderation/fraud-alert.entity';
 import { ModerationDecision } from '../src/moderation/moderation-decision.entity';
 import { AUTOMATIC_MODERATOR, ModerationService } from '../src/moderation/moderation.service';
 import { ObservedPrice } from '../src/moderation/observed-price.entity';
-import {
-  SUBMITTED_ARTICLES_DLQ,
-  SUBMITTED_ARTICLES_QUEUE,
-} from '../src/moderation/submitted-articles.consumer';
+import { SUBMITTED_ARTICLES_DLQ } from '../src/moderation/submitted-articles.consumer';
 import {
   createModerationApp,
   type Database,
@@ -31,7 +33,7 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
   beforeAll(async () => {
     [database, bus] = await Promise.all([startDatabase(), EventBus.start()]);
     app = await createModerationApp(database.moderationUrl, bus.url);
-    await bus.waitForConsumer(SUBMITTED_ARTICLES_QUEUE);
+    await bus.waitForConsumer(MODERATION_ARTICLES_QUEUE.name);
   }, CONTAINER_TIMEOUT);
 
   afterAll(async () => {
@@ -95,9 +97,9 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
   });
 
   it('US-07 Prix anormal envoyé en revue manuelle', async () => {
-    // Étant donné une catégorie dont le prix médian est 50 € (40 et 60 €, médiane interpolée),
+    // Étant donné une catégorie dont le prix médian est 50 € (6 articles, médiane entre 40 et 60 €),
     // l'autre catégorie n'entrant pas dans le calcul
-    await observe(CATEGORY, 4_000, 6_000);
+    await observe(CATEGORY, 1_000, 3_000, 4_000, 6_000, 7_000, 90_000);
     await observe(OTHER_CATEGORY, 900_000);
 
     // Quand un article de cette catégorie est soumis à 400 €
@@ -131,7 +133,7 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
       medianCents: 5_000,
     });
     // (le prix anormal ne modifie pas la médiane)
-    expect(await repository(ObservedPrice).countBy({ categoryId: CATEGORY })).toBe(2);
+    expect(await repository(ObservedPrice).countBy({ categoryId: CATEGORY })).toBe(6);
   });
 
   it('US-07 Article non conforme rejeté', async () => {
@@ -147,6 +149,26 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
   });
 
   describe('compléments', () => {
+    it('ne contrôle le prix qu’à partir de 5 articles approuvés dans la catégorie', async () => {
+      // Étant donné 4 articles approuvés à 50 € (et d'autres dans une autre catégorie)
+      await observe(CATEGORY, 5_000, 5_000, 5_000, 5_000);
+      await observe(OTHER_CATEGORY, 5_000, 5_000);
+      const expensive = () => submitted({ price: { amountInCents: 40_000, currency: 'EUR' } });
+
+      // Alors un article à 400 € est approuvé : la médiane n'est pas représentative
+      const fifth = expensive();
+      await bus.publish(fifth);
+      await resultOf('article.approved', fifth);
+      expect(
+        await repository(ModerationDecision).findOneByOrFail({ eventId: fifth.eventId }),
+      ).toMatchObject({ outcome: 'APPROUVE', medianCents: null });
+
+      // Et le suivant, avec 5 articles approuvés, est envoyé en revue
+      const sixth = expensive();
+      await bus.publish(sixth);
+      await resultOf('article.review_required', sixth);
+    });
+
     it('traite un message en double une seule fois : un seul résultat publié', async () => {
       const event = submitted();
       await bus.publish(event);

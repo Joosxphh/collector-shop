@@ -1,21 +1,9 @@
-import { EVENTS_EXCHANGE_TYPE, type EventType } from '@collector/contracts';
+import type { ConsumerQueue } from '@collector/contracts';
 import { Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import type { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
 import { UnprocessableMessageError } from './event-parser';
 import type { MessagingService } from './messaging.service';
-
-/** File d'un service consommateur. */
-export interface ConsumerQueue {
-  /** Nom de la file quorum durable ; ses lettres mortes vont dans <nom>.dlq. */
-  name: string;
-  /** Types d'événements (clés de routage) que la file reçoit. */
-  bindings: readonly EventType[];
-}
-
-/** File de lettres mortes : messages écartés, à examiner (console RabbitMQ). */
-export function deadLetterQueue(queue: string): string {
-  return `${queue}.dlq`;
-}
+import { deadLetterQueue, declareQueue } from './topology';
 
 /**
  * Nombre d'essais d'un message en échec passager avant de l'envoyer en lettres mortes.
@@ -24,18 +12,11 @@ export function deadLetterQueue(queue: string): string {
  * que x-acquired-count, pas x-delivery-count, et ne déclenche donc pas x-delivery-limit.
  */
 export const CONSUMER_MAX_ATTEMPTS = 5;
-/**
- * Filet de sécurité du broker : livraisons en échec (consommateur arrêté ou canal fermé
- * sans ack) au-delà desquelles le message part en lettres mortes, pour qu'un message qui
- * ferait tomber le service à chaque livraison ne boucle pas indéfiniment. Argument de la
- * file : le modifier impose de recréer la file (ou de passer par une policy RabbitMQ).
- */
-export const CONSUMER_DELIVERY_LIMIT = 5;
 
 /**
  * Consommateur d'une file, commun à tous les services.
  *
- * Topologie, déclarée à chaque (re)connexion :
+ * Topologie, déclarée à chaque (re)connexion (declareQueue) :
  * - file quorum durable, liée à ses clés de routage sur collector.events ;
  * - lettres mortes vers <file>.dlq (exchange par défaut).
  *
@@ -126,23 +107,7 @@ export abstract class QueueConsumer implements OnApplicationBootstrap, OnModuleD
       }
     });
     try {
-      await channel.assertExchange(exchange, EVENTS_EXCHANGE_TYPE, { durable: true });
-      await channel.assertQueue(this.deadLetters, {
-        durable: true,
-        arguments: { 'x-queue-type': 'quorum' },
-      });
-      await channel.assertQueue(this.queue.name, {
-        durable: true,
-        arguments: {
-          'x-queue-type': 'quorum',
-          'x-dead-letter-exchange': '',
-          'x-dead-letter-routing-key': this.deadLetters,
-          'x-delivery-limit': CONSUMER_DELIVERY_LIMIT,
-        },
-      });
-      for (const routingKey of this.queue.bindings) {
-        await channel.bindQueue(this.queue.name, exchange, routingKey);
-      }
+      await declareQueue(channel, exchange, this.queue);
       await channel.prefetch(consumerPrefetch);
       const { consumerTag } = await channel.consume(
         this.queue.name,

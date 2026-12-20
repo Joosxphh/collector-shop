@@ -39,7 +39,7 @@ const REJECTION_RULES: ReadonlyArray<[RejectionReason, Rule]> = [
   ],
 ];
 
-/** Sans prix connu dans la catégorie (médiane null), aucun prix n'est jugé anormal. */
+/** Sans médiane représentative dans la catégorie (null), aucun prix n'est jugé anormal. */
 export function isAbnormalPrice(priceCents: number, medianCents: number | null): boolean {
   return medianCents !== null && priceCents >= ABNORMAL_PRICE_FACTOR * medianCents;
 }

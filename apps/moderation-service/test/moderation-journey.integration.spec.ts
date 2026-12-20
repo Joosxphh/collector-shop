@@ -1,4 +1,4 @@
-import { EventTypes } from '@collector/contracts';
+import { EventTypes, MODERATION_ARTICLES_QUEUE } from '@collector/contracts';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -6,7 +6,6 @@ import { Article } from '../../catalog-service/src/articles/article.entity';
 import { MODERATION_RESULTS_QUEUE } from '../../catalog-service/src/moderation/moderation-results.consumer';
 import { FraudAlert } from '../src/moderation/fraud-alert.entity';
 import { ObservedPrice } from '../src/moderation/observed-price.entity';
-import { SUBMITTED_ARTICLES_QUEUE } from '../src/moderation/submitted-articles.consumer';
 import {
   createModerationApp,
   type Database,
@@ -37,7 +36,7 @@ describe('Parcours complet : soumission, modération, publication', () => {
     catalog = await createCatalogApp({ databaseUrl: database.catalogUrl, rabbitmqUrl: bus.url });
     moderation = await createModerationApp(database.moderationUrl, bus.url);
     await Promise.all([
-      bus.waitForConsumer(SUBMITTED_ARTICLES_QUEUE),
+      bus.waitForConsumer(MODERATION_ARTICLES_QUEUE.name),
       bus.waitForConsumer(MODERATION_RESULTS_QUEUE),
     ]);
   }, CONTAINER_TIMEOUT);
@@ -106,9 +105,10 @@ describe('Parcours complet : soumission, modération, publication', () => {
   });
 
   it('US-07 Prix anormal envoyé en revue manuelle', async () => {
-    // Étant donné une catégorie dont le prix médian est 50 €
-    await reaches(await submit({ priceCents: 5_000 }), 'PUBLIE');
-    expect(await moderation.get(DataSource).getRepository(ObservedPrice).count()).toBe(1);
+    // Étant donné une catégorie dont le prix médian est 50 € (5 articles publiés)
+    const ids = await Promise.all(Array.from({ length: 5 }, () => submit({ priceCents: 5_000 })));
+    await Promise.all(ids.map((articleId) => reaches(articleId, 'PUBLIE')));
+    expect(await moderation.get(DataSource).getRepository(ObservedPrice).count()).toBe(5);
 
     // Quand un article de cette catégorie est soumis à 400 €
     const id = await submit({ priceCents: 40_000 });

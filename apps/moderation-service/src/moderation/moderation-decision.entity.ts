@@ -31,7 +31,7 @@ export class ModerationDecision {
   @Column({ name: 'price_cents', type: 'integer' })
   priceCents!: number;
 
-  /** Médiane de la catégorie au moment du contrôle ; null si aucun prix n'était connu. */
+  /** Médiane de la catégorie au moment du contrôle ; null si elle n'était pas représentative. */
   @Column({ name: 'median_cents', type: 'double precision', nullable: true })
   medianCents!: number | null;
 
