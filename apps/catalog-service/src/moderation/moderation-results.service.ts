@@ -72,7 +72,14 @@ export class ModerationResultsService {
           createEvent(
             EventTypes.ARTICLE_PUBLISHED,
             SERVICE_NAME,
-            { articleId, sellerId: article.sellerId, publishedAt: now.toISOString() },
+            {
+              articleId,
+              sellerId: article.sellerId,
+              title: article.title,
+              categoryId: article.categoryId,
+              price: { amountInCents: article.priceCents, currency: 'EUR' },
+              publishedAt: now.toISOString(),
+            },
             // La chaîne soumission -> modération -> publication reste traçable.
             { correlationId: event.correlationId ?? event.eventId },
           ),

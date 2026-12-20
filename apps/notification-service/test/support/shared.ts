@@ -6,10 +6,15 @@ export { startCatalogDatabase } from '../../../catalog-service/test/support/cata
 export { EventBus } from '../../../catalog-service/test/support/event-bus';
 export { eventually } from '../../../catalog-service/test/support/eventually';
 export { ADMIN, SELLER } from '../../../catalog-service/test/support/identity';
-export { CONTAINER_TIMEOUT } from '../../../catalog-service/test/support/test-app';
+export { Seed } from '../../../catalog-service/test/support/seed';
+export {
+  CONTAINER_TIMEOUT,
+  createTestApp as createCatalogApp,
+} from '../../../catalog-service/test/support/test-app';
+export { createModerationApp } from '../../../moderation-service/test/support/moderation-app';
 
 /** Acheteur connecté : la gateway transmet aussi son adresse email à ce service. */
-const asBuyer = (id: string, email: string) => ({
+const asBuyer = (id: string, email: string): Record<string, string> => ({
   ...asUser(id, 'acheteur'),
   [USER_EMAIL_HEADER]: email,
 });

@@ -24,6 +24,8 @@ export interface NotificationAppOptions {
   databaseUrl: string;
   /** URL AMQP ; absente, la messagerie est désactivée. */
   rabbitmqUrl?: string;
+  /** Serveur SMTP ; absent, aucun email n'est envoyé. */
+  smtp?: { host: string; port: number };
 }
 
 function setEnv(name: string, value: string | undefined): void {
@@ -40,9 +42,14 @@ export async function createNotificationApp(
 ): Promise<INestApplication> {
   setEnv('NOTIFICATION_DATABASE_URL', options.databaseUrl);
   setEnv('RABBITMQ_URL', options.rabbitmqUrl);
+  setEnv('SMTP_HOST', options.smtp?.host);
+  setEnv('SMTP_PORT', options.smtp?.port.toString());
   // Délais courts : les tests observent les nouveaux essais sans attendre.
   setEnv('AMQP_RECONNECT_DELAY_MS', '300');
   setEnv('CONSUMER_RETRY_DELAY_MS', '200');
+  setEnv('EMAIL_POLL_INTERVAL_MS', '200');
+  setEnv('EMAIL_RETRY_DELAY_MS', '100');
+  setEnv('EMAIL_MAX_ATTEMPTS', '5');
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = configureApp(moduleRef.createNestApplication());

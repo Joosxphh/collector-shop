@@ -59,9 +59,13 @@ export interface ArticleReviewRequiredPayload {
   reasons: string[];
 }
 
+/** Article visible dans le catalogue, avec de quoi notifier les acheteurs (US-11). */
 export interface ArticlePublishedPayload {
   articleId: string;
   sellerId: string;
+  title: string;
+  categoryId: string;
+  price: Money;
   publishedAt: string;
 }
 

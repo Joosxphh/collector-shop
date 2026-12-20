@@ -33,6 +33,9 @@ describe('ModerationResultsService', () => {
     article = Object.assign(new Article(), {
       id: ARTICLE_ID,
       sellerId: 'vendeur-1',
+      title: 'Affiche signée',
+      categoryId: 'categorie-1',
+      priceCents: 5_000,
       status: ArticleStatus.SOUMIS,
       publishedAt: null,
       moderatedAt: null,
@@ -82,6 +85,9 @@ describe('ModerationResultsService', () => {
       payload: {
         articleId: ARTICLE_ID,
         sellerId: 'vendeur-1',
+        title: 'Affiche signée',
+        categoryId: 'categorie-1',
+        price: { amountInCents: 5_000, currency: 'EUR' },
         publishedAt: article?.publishedAt?.toISOString(),
       },
     });

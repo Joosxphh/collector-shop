@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { notificationDataSourceOptions } from './database/database.config';
 import { HealthModule } from './health/health.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
     AuthModule,
     HealthModule,
     SubscriptionsModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

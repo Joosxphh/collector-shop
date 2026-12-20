@@ -17,7 +17,7 @@ Déplacer ce code dans un paquet du monorepo, `@collector/messaging` :
 - `QueueConsumer`, classe de base des consommateurs, et `parseEnvelope`, validation de l'enveloppe ;
 - `declareQueue`, déclaration d'une file et de ses lettres mortes, utilisée à la consommation comme à la publication.
 
-Les files de `PREDECLARED_QUEUES` (`@collector/contracts`), `moderation.articles` et `moderation.price-changes` (COL-17), sont déclarées aussi par les services qui publient, avant leur premier envoi. RabbitMQ écarte un message qu'aucune file ne reçoit : sans cela, un article soumis avant le premier démarrage de moderation-service ne serait jamais contrôlé.
+Les files de `PREDECLARED_QUEUES` (`@collector/contracts`), celles de moderation-service et de notification-service, sont déclarées aussi par les services qui publient, avant leur premier envoi. RabbitMQ écarte un message qu'aucune file ne reçoit : sans cela, un article soumis avant le premier démarrage de moderation-service ne serait jamais contrôlé.
 
 Chaque service garde ce qui lui est propre : ses files, la validation des payloads, son traitement idempotent, et la table `outbox_events` de son schéma, créée par ses migrations (ADR 0006).
 
