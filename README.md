@@ -110,7 +110,7 @@ Le paquet `@collector/auth` (`packages/auth`, [ADR 0014](docs/adr/0014-identite-
 
 Après une modification d'un paquet de `packages/`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
 
-catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. notification-service consomme `article.published` depuis `notification.published-articles`. Dans tous les cas, l'acquittement est manuel :
+catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. notification-service consomme `article.published` depuis `notification.published-articles` et `article.price_changed` depuis `notification.price-changes`. Dans tous les cas, l'acquittement est manuel :
 
 - un message impossible à traiter (invalide, ou pour le catalogue visant un article inconnu ou contraire à une décision déjà appliquée) part aussitôt dans la file de lettres mortes, `<file>.dlq` ;
 - un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
@@ -149,14 +149,16 @@ API de notification-service, réservée au rôle `acheteur` (que les vendeurs on
 
 Il y a deux types de notification, `newArticle` et `priceChange`, et deux canaux, `inApp` (activé par défaut) et `email` (désactivé par défaut).
 
-### Notifications (US-11)
+### Notifications (US-11, US-12)
 
-Quand un article est publié, notification-service prévient les acheteurs abonnés à sa catégorie, sauf son vendeur, sur les canaux qu'ils ont choisis. Les notifications et les emails à envoyer sont enregistrés dans une même transaction que l'identifiant de l'événement : un message reçu deux fois ne notifie qu'une fois.
+Quand un article est publié, notification-service prévient les acheteurs abonnés à sa catégorie, sauf son vendeur, sur les canaux qu'ils ont choisis. Quand un prix change, il prévient de même ceux qui suivent l'article, à la baisse (« Prix en baisse : 120 € → 95 € ») comme à la hausse. Les notifications et les emails à envoyer sont enregistrés dans une même transaction que l'identifiant de l'événement : un message reçu deux fois ne notifie qu'une fois.
 
-| Requête                         | Effet                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| `GET /notifications`            | Notifications de l'acheteur connecté (`?unread=true`, `page`, `limit` de 50 au plus) |
-| `PATCH /notifications/:id/read` | Marque une notification comme lue ; 404 si elle est à un autre acheteur              |
+| Requête                                                    | Effet                                                                                |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /followed-articles`                                   | Articles suivis                                                                      |
+| `PUT /followed-articles/:articleId`, `DELETE` pour arrêter | Suit le prix d'un article                                                            |
+| `GET /notifications`                                       | Notifications de l'acheteur connecté (`?unread=true`, `page`, `limit` de 50 au plus) |
+| `PATCH /notifications/:id/read`                            | Marque une notification comme lue ; 404 si elle est à un autre acheteur              |
 
 Les emails partent ensuite par SMTP (`SMTP_HOST`, `SMTP_PORT` ; Mailpit en développement, http://localhost:8026). Une panne du serveur SMTP ne bloque pas les notifications : l'envoi est réessayé avec un délai croissant, 20 fois au plus (environ 3 heures). Un email refusé définitivement ou abandonné reste en base au statut `ECHEC`. Si le service s'arrête juste après un envoi, l'email peut partir une seconde fois, avec le même `Message-ID`.
 

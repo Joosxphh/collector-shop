@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm'
 
 export const NotificationType = {
   NOUVEL_ARTICLE: 'NOUVEL_ARTICLE',
+  CHANGEMENT_PRIX: 'CHANGEMENT_PRIX',
 } as const;
 
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];

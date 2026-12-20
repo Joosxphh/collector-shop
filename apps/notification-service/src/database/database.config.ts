@@ -2,6 +2,7 @@ import type { DataSourceOptions } from 'typeorm';
 import { Email } from '../emails/email.entity';
 import { Notification } from '../notifications/notification.entity';
 import { ProcessedEvent } from '../notifications/processed-event.entity';
+import { FollowedArticle } from '../subscriptions/followed-article.entity';
 import { Interest } from '../subscriptions/interest.entity';
 import { Subscriber } from '../subscriptions/subscriber.entity';
 import { NOTIFICATION_MIGRATIONS } from './migrations';
@@ -29,7 +30,7 @@ export function notificationDataSourceOptions(
     type: 'postgres',
     url: url.toString(),
     schema,
-    entities: [Subscriber, Interest, Notification, Email, ProcessedEvent],
+    entities: [Subscriber, Interest, FollowedArticle, Notification, Email, ProcessedEvent],
     migrations: NOTIFICATION_MIGRATIONS,
     migrationsTableName: 'typeorm_migrations',
     migrationsRun: env.NOTIFICATION_DB_MIGRATIONS_RUN !== 'false',

@@ -22,6 +22,23 @@ export function newArticleContent(article: {
   };
 }
 
+/** « Prix en baisse : 120 € → 95 € », ou « Prix en hausse » (US-12). */
+export function priceChangeContent(change: {
+  articleId: string;
+  title: string;
+  previousPrice: Money;
+  newPrice: Money;
+}): NotificationContent {
+  const { previousPrice, newPrice } = change;
+  const trend = newPrice.amountInCents < previousPrice.amountInCents ? 'baisse' : 'hausse';
+  return {
+    type: NotificationType.CHANGEMENT_PRIX,
+    articleId: change.articleId,
+    articleTitle: change.title,
+    message: `Prix en ${trend} : ${formatEuros(previousPrice)} → ${formatEuros(newPrice)}`,
+  };
+}
+
 /** Montant en euros, sans centimes s'ils sont nuls : « 120 € », « 95,50 € », « 1 250 € ». */
 export function formatEuros({ amountInCents }: Money): string {
   const digits = amountInCents % 100 === 0 ? 0 : 2;
@@ -40,6 +57,7 @@ export function formatEuros({ amountInCents }: Money): string {
 
 const EMAIL_SUBJECTS: Record<NotificationType, string> = {
   [NotificationType.NOUVEL_ARTICLE]: 'Nouvel article',
+  [NotificationType.CHANGEMENT_PRIX]: 'Changement de prix',
 };
 
 export function emailContent(content: NotificationContent): { subject: string; body: string } {

@@ -26,6 +26,12 @@ export const NOTIFICATION_PUBLISHED_ARTICLES_QUEUE: ConsumerQueue = {
   bindings: [EventTypes.ARTICLE_PUBLISHED],
 };
 
+/** Changements de prix à annoncer par notification-service (US-12). */
+export const NOTIFICATION_PRICE_CHANGES_QUEUE: ConsumerQueue = {
+  name: 'notification.price-changes',
+  bindings: [EventTypes.ARTICLE_PRICE_CHANGED],
+};
+
 /**
  * Files déclarées aussi par les services qui publient, avant leur premier envoi : leurs
  * événements sont conservés même si le consommateur n'a encore jamais démarré.
@@ -34,4 +40,5 @@ export const PREDECLARED_QUEUES: readonly ConsumerQueue[] = [
   MODERATION_ARTICLES_QUEUE,
   MODERATION_PRICE_CHANGES_QUEUE,
   NOTIFICATION_PUBLISHED_ARTICLES_QUEUE,
+  NOTIFICATION_PRICE_CHANGES_QUEUE,
 ];
