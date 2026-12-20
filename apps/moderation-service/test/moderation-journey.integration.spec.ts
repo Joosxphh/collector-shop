@@ -1,11 +1,17 @@
-import { EventTypes, MODERATION_ARTICLES_QUEUE } from '@collector/contracts';
+import {
+  EventTypes,
+  MODERATION_ARTICLES_QUEUE,
+  MODERATION_PRICE_CHANGES_QUEUE,
+} from '@collector/contracts';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Article } from '../../catalog-service/src/articles/article.entity';
+import { PriceHistory } from '../../catalog-service/src/articles/price-history.entity';
 import { MODERATION_RESULTS_QUEUE } from '../../catalog-service/src/moderation/moderation-results.consumer';
 import { FraudAlert } from '../src/moderation/fraud-alert.entity';
 import { ObservedPrice } from '../src/moderation/observed-price.entity';
+import { PriceChange } from '../src/moderation/price-change.entity';
 import {
   createModerationApp,
   type Database,
@@ -38,6 +44,7 @@ describe('Parcours complet : soumission, modération, publication', () => {
     await Promise.all([
       bus.waitForConsumer(MODERATION_ARTICLES_QUEUE.name),
       bus.waitForConsumer(MODERATION_RESULTS_QUEUE),
+      bus.waitForConsumer(MODERATION_PRICE_CHANGES_QUEUE.name),
     ]);
   }, CONTAINER_TIMEOUT);
 
@@ -129,6 +136,33 @@ describe('Parcours complet : soumission, modération, publication', () => {
     const article = await reaches(id, 'REJETE');
     expect(article.rejectionReasons).toEqual(['DESCRIPTION_TROP_COURTE']);
     await http().get(`/articles/${id}`).expect(404);
+  });
+
+  it('US-09 Changement de prix historisé et diffusé', async () => {
+    // Étant donné un article publié à 120 €
+    const id = await submit({ priceCents: 12_000 });
+    await reaches(id, 'PUBLIE');
+
+    // Quand son vendeur passe le prix à 95 €
+    await http().patch(`/articles/${id}/price`).set(SELLER).send({ priceCents: 9_500 }).expect(200);
+
+    // Alors l'ancien et le nouveau prix sont historisés avec la date
+    const history = await catalog
+      .get(DataSource)
+      .getRepository(PriceHistory)
+      .find({ where: { articleId: id }, order: { changedAt: 'ASC' } });
+    expect(history.map(({ priceCents }) => priceCents)).toEqual([12_000, 9_500]);
+
+    // Et moderation-service le reçoit pour analyse de fraude
+    const [change] = await eventually(
+      () => moderation.get(DataSource).getRepository(PriceChange).findBy({ articleId: id }),
+      (changes) => changes.length === 1,
+    );
+    expect(change).toMatchObject({
+      previousPriceCents: 12_000,
+      newPriceCents: 9_500,
+      suspicious: false,
+    });
   });
 
   it.each([

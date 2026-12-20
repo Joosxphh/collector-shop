@@ -29,7 +29,7 @@ flowchart LR
     g["Gitleaks<br/>historique Git"]
     a["pnpm audit<br/>niveau critical"]
     tf["Trivy fs<br/>CRITICAL"]
-    ti["Trivy image<br/>catalog-service et moderation-service, CRITICAL"]
+    ti["Trivy image<br/>catalog, moderation et notification, CRITICAL"]
   end
 
   subgraph b["build"]
@@ -53,18 +53,18 @@ flowchart LR
 
 ## Rôle de chaque outil et indicateur mesuré
 
-| Outil                  | Job          | Rôle                                                                                                                               | Indicateur qualité mesuré                                                                                                                                                        |
-| ---------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ESLint**             | `quality`    | Règles de code TypeScript et Next.js (variables inutilisées, mauvaises pratiques React, etc.)                                      | Respect des conventions de code : nombre d'erreurs de lint (doit être nul)                                                                                                       |
-| **Prettier**           | `quality`    | Formatage uniforme du code et de la documentation                                                                                  | Conformité du formatage (aucun fichier non formaté)                                                                                                                              |
-| **TypeScript** (`tsc`) | `quality`    | Vérification des types de tous les paquets, sans compilation                                                                       | Correction du typage : nombre d'erreurs de type (doit être nul)                                                                                                                  |
-| **Jest** (+ supertest) | `tests`      | Tests unitaires (`src/**/*.spec.ts`) et d'intégration (`test/**`) de chaque paquet                                                 | **Couverture de code** (lignes, branches, fonctions) et taux de réussite des tests                                                                                               |
-| **SonarCloud**         | `sonarcloud` | Analyse statique de tout le code (TypeScript, Dockerfile, manifestes Kubernetes) et suivi dans le temps                            | **Dette technique** (code smells, temps de remédiation), bugs, vulnérabilités et points sensibles de sécurité, **couverture** et duplication, en particulier sur le nouveau code |
-| **Gitleaks**           | `security`   | Recherche de secrets (clés, jetons, mots de passe) dans tout l'historique Git                                                      | **Vulnérabilités** : nombre de secrets exposés (doit être nul)                                                                                                                   |
-| **pnpm audit**         | `security`   | Comparaison des dépendances de `pnpm-lock.yaml` avec la base d'avis de sécurité npm                                                | **Vulnérabilités** des dépendances par niveau de sévérité ; échec sur `critical`                                                                                                 |
-| **Trivy** (fs)         | `security`   | Analyse du dépôt : dépendances (lockfile), secrets, erreurs de configuration (Dockerfile, Kubernetes)                              | **Vulnérabilités** (CVE) et mauvaises configurations de sécurité ; échec sur `CRITICAL`                                                                                          |
-| **Trivy** (image)      | `security`   | Analyse des images Docker de catalog-service et de moderation-service : paquets du système (Alpine) et dépendances Node embarquées | **Vulnérabilités** (CVE) de ce qui part réellement en production ; échec sur `CRITICAL`                                                                                          |
-| **pnpm build**         | `build`      | Compilation de tous les paquets (`nest build`, `next build`, `tsc`)                                                                | Capacité à livrer : le code compile et produit ses artefacts                                                                                                                     |
+| Outil                  | Job          | Rôle                                                                                                      | Indicateur qualité mesuré                                                                                                                                                        |
+| ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ESLint**             | `quality`    | Règles de code TypeScript et Next.js (variables inutilisées, mauvaises pratiques React, etc.)             | Respect des conventions de code : nombre d'erreurs de lint (doit être nul)                                                                                                       |
+| **Prettier**           | `quality`    | Formatage uniforme du code et de la documentation                                                         | Conformité du formatage (aucun fichier non formaté)                                                                                                                              |
+| **TypeScript** (`tsc`) | `quality`    | Vérification des types de tous les paquets, sans compilation                                              | Correction du typage : nombre d'erreurs de type (doit être nul)                                                                                                                  |
+| **Jest** (+ supertest) | `tests`      | Tests unitaires (`src/**/*.spec.ts`) et d'intégration (`test/**`) de chaque paquet                        | **Couverture de code** (lignes, branches, fonctions) et taux de réussite des tests                                                                                               |
+| **SonarCloud**         | `sonarcloud` | Analyse statique de tout le code (TypeScript, Dockerfile, manifestes Kubernetes) et suivi dans le temps   | **Dette technique** (code smells, temps de remédiation), bugs, vulnérabilités et points sensibles de sécurité, **couverture** et duplication, en particulier sur le nouveau code |
+| **Gitleaks**           | `security`   | Recherche de secrets (clés, jetons, mots de passe) dans tout l'historique Git                             | **Vulnérabilités** : nombre de secrets exposés (doit être nul)                                                                                                                   |
+| **pnpm audit**         | `security`   | Comparaison des dépendances de `pnpm-lock.yaml` avec la base d'avis de sécurité npm                       | **Vulnérabilités** des dépendances par niveau de sévérité ; échec sur `critical`                                                                                                 |
+| **Trivy** (fs)         | `security`   | Analyse du dépôt : dépendances (lockfile), secrets, erreurs de configuration (Dockerfile, Kubernetes)     | **Vulnérabilités** (CVE) et mauvaises configurations de sécurité ; échec sur `CRITICAL`                                                                                          |
+| **Trivy** (image)      | `security`   | Analyse des images Docker des trois services : paquets du système (Alpine) et dépendances Node embarquées | **Vulnérabilités** (CVE) de ce qui part réellement en production ; échec sur `CRITICAL`                                                                                          |
+| **pnpm build**         | `build`      | Compilation de tous les paquets (`nest build`, `next build`, `tsc`)                                       | Capacité à livrer : le code compile et produit ses artefacts                                                                                                                     |
 
 ### Synthèse par indicateur
 
@@ -79,7 +79,7 @@ flowchart LR
 
 ### Couverture et SonarCloud
 
-- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/contracts`, `packages/messaging`). L'application web n'a pas encore de tests.
+- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/messaging`). L'application web n'a pas encore de tests.
 - Le rapporteur lcov est configuré avec `projectRoot: "../.."` (config `jest` de chaque `package.json`) : les chemins des fichiers sont relatifs à la racine du dépôt (`apps/catalog-service/src/...`). Sans cela, SonarCloud ne pourrait pas distinguer `src/app.module.ts` d'un service à l'autre.
 - Les rapports sont publiés en artefact `coverage-lcov` (conservé 14 jours), puis récupérés par le job `sonarcloud`.
 - La configuration de l'analyse est dans [`sonar-project.properties`](../sonar-project.properties) : organisation `joosxphh`, projet `Joosxphh_collector-shop`, sources, tests, chemins des rapports lcov.
@@ -90,7 +90,7 @@ flowchart LR
 
 - **Gitleaks** s'exécute dans son image officielle, figée par digest, sur l'historique complet (`fetch-depth: 0`). Les secrets éventuels sont masqués dans les journaux (`--redact`).
 - **pnpm audit** n'échoue que sur une vulnérabilité de niveau `critical` ; les niveaux inférieurs sont affichés dans le journal.
-- **Trivy** (v0.77.0) analyse le dépôt, puis les images `catalog-service` et `moderation-service` construites dans le job, et échoue sur toute vulnérabilité `CRITICAL`, corrigée ou non.
+- **Trivy** (v0.77.0) analyse le dépôt, puis les images `catalog-service`, `moderation-service` et `notification-service` construites dans le job, et échoue sur toute vulnérabilité `CRITICAL`, corrigée ou non.
 - Les quatre contrôles s'exécutent même si l'un d'eux échoue (`if: !cancelled()`), pour avoir tous les résultats en une exécution.
 
 ### Bonnes pratiques appliquées

@@ -1,25 +1,24 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
+import { DataSource } from 'typeorm';
+import { createNotificationApp, type Database, startDatabase } from './support/notification-app';
+import { CONTAINER_TIMEOUT } from './support/shared';
 
-describe('GET /health (intégration)', () => {
+describe('notification-service : santé et schéma', () => {
+  let database: Database;
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleRef.createNestApplication();
-    await app.init();
-  });
+    database = await startDatabase();
+    app = await createNotificationApp({ databaseUrl: database.notificationUrl });
+  }, CONTAINER_TIMEOUT);
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
+    await database?.container.stop();
   });
 
-  it('répond 200 avec le statut du service', async () => {
+  it('GET /health répond 200 avec le statut du service', async () => {
     const response = await request(app.getHttpServer())
       .get('/health')
       .expect(200)
@@ -30,5 +29,17 @@ describe('GET /health (intégration)', () => {
       service: 'notification-service',
       timestamp: expect.any(String),
     });
+  });
+
+  it('les migrations créent un schéma conforme aux entités, et sont réversibles', async () => {
+    const dataSource = app.get(DataSource);
+    const pending = await dataSource.driver.createSchemaBuilder().log();
+    expect(pending.upQueries.map(({ query }) => query)).toEqual([]);
+
+    const count = dataSource.migrations.length;
+    for (let n = 0; n < count; n++) {
+      await dataSource.undoLastMigration();
+    }
+    expect(await dataSource.runMigrations()).toHaveLength(count);
   });
 });

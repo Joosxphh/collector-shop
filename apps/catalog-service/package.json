@@ -17,6 +17,7 @@
     "migration:generate": "typeorm migration:generate -d dist/database/data-source.js"
   },
   "dependencies": {
+    "@collector/auth": "workspace:*",
     "@collector/contracts": "workspace:*",
     "@collector/messaging": "workspace:*",
     "@nestjs/common": "^11.2.12",

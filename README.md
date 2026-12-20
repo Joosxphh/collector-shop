@@ -15,6 +15,7 @@ collector-shop/
 │   ├── notification-service/   # Service notifications (NestJS, port 3003)
 │   └── web/                    # Application web (Next.js App Router, port 3000)
 ├── packages/
+│   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
 │   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 ├── infra/
@@ -92,6 +93,8 @@ Principaux payloads :
 | `article.approved`        | `articleId`, `moderatorId`                                                                  |
 | `article.rejected`        | `articleId`, `moderatorId`, `reasons` (liste d'au moins un motif)                           |
 | `article.review_required` | `articleId`, `reasons` (liste d'au moins une raison)                                        |
+| `article.published`       | `articleId`, `sellerId`, `title`, `categoryId`, `price`, `publishedAt`                      |
+| `article.price_changed`   | `articleId`, `sellerId`, `title`, `previousPrice`, `newPrice`                               |
 | `fraud.alert`             | `sellerId`, `articleId` (facultatif), `severity`, `reason`                                  |
 
 Les motifs connus sont dans `RejectionReasons` et `FraudReasons` ; un consommateur doit accepter un motif qu'il ne connaît pas.
@@ -103,15 +106,17 @@ Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013
 - `QueueConsumer` : classe de base d'un consommateur (file quorum, essais, lettres mortes) ;
 - `parseEnvelope` et `UnprocessableMessageError` : validation des messages reçus.
 
-Après une modification de `packages/contracts` ou de `packages/messaging`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
+Le paquet `@collector/auth` (`packages/auth`, [ADR 0014](docs/adr/0014-identite-partagee-et-notifications.md)) leur fournit l'identité transmise par la gateway et le contrôle des rôles (`@Roles`).
 
-catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles`. Dans les deux cas, l'acquittement est manuel :
+Après une modification d'un paquet de `packages/`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
+
+catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. notification-service consomme `article.published` depuis `notification.published-articles` et `article.price_changed` depuis `notification.price-changes`. Dans tous les cas, l'acquittement est manuel :
 
 - un message impossible à traiter (invalide, ou pour le catalogue visant un article inconnu ou contraire à une décision déjà appliquée) part aussitôt dans la file de lettres mortes, `<file>.dlq` ;
 - un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
 - un message en double est acquitté sans effet.
 
-La file `moderation.articles` est aussi déclarée par catalog-service avant son premier envoi (`PREDECLARED_QUEUES` dans `packages/contracts`) : un article soumis avant le premier démarrage de moderation-service y attend son contrôle.
+Les files de moderation-service et de notification-service sont aussi déclarées par catalog-service avant son premier envoi (`PREDECLARED_QUEUES` dans `packages/contracts`) : un article soumis avant le premier démarrage de moderation-service y attend son contrôle.
 
 ### Modération automatique (US-07, US-08)
 
@@ -124,6 +129,38 @@ La file `moderation.articles` est aussi déclarée par catalog-service avant son
 | Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
 
 Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; le contrôle du prix ne s'applique qu'à partir de 5 articles approuvés dans la catégorie (`MODERATION_MIN_APPROVED_ARTICLES`).
+
+### Changement de prix et fraude (US-09)
+
+Le vendeur propriétaire change le prix d'un article publié avec `PATCH /articles/:id/price` (`{ "priceCents": 9500 }`). Réponses : 403 pour un autre vendeur, 404 si l'article n'existe pas, 409 s'il n'est pas publié. Chaque prix est conservé avec sa date dans `catalog.price_history`.
+
+moderation-service enregistre chaque changement et émet `fraud.alert` (motif `VARIATION_PRIX_ANORMALE`) si l'écart dépasse 50 % de l'ancien prix, à la hausse ou à la baisse (`MODERATION_MAX_PRICE_VARIATION_PERCENT`). L'article reste publié. Le backlog ne fixe pas ce seuil : 50 % est une valeur provisoire, à valider avec la direction. Chaque changement est comparé au prix précédent : une suite de petites variations ne déclenche pas d'alerte.
+
+### Préférences et centres d'intérêt (US-10)
+
+API de notification-service, réservée au rôle `acheteur` (que les vendeurs ont aussi) :
+
+| Requête                                                | Effet                                                                                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `GET /interests`                                       | Catégories suivies                                                                      |
+| `PUT /interests/:categoryId`, `DELETE` pour la retirer | S'abonne à une catégorie                                                                |
+| `GET /preferences`                                     | Canaux choisis                                                                          |
+| `PATCH /preferences`                                   | Modifie seulement les canaux fournis, par exemple `{ "newArticle": { "email": true } }` |
+
+Il y a deux types de notification, `newArticle` et `priceChange`, et deux canaux, `inApp` (activé par défaut) et `email` (désactivé par défaut).
+
+### Notifications (US-11, US-12)
+
+Quand un article est publié, notification-service prévient les acheteurs abonnés à sa catégorie, sauf son vendeur, sur les canaux qu'ils ont choisis. Quand un prix change, il prévient de même ceux qui suivent l'article, à la baisse (« Prix en baisse : 120 € → 95 € ») comme à la hausse. Les notifications et les emails à envoyer sont enregistrés dans une même transaction que l'identifiant de l'événement : un message reçu deux fois ne notifie qu'une fois.
+
+| Requête                                                    | Effet                                                                                |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /followed-articles`                                   | Articles suivis                                                                      |
+| `PUT /followed-articles/:articleId`, `DELETE` pour arrêter | Suit le prix d'un article                                                            |
+| `GET /notifications`                                       | Notifications de l'acheteur connecté (`?unread=true`, `page`, `limit` de 50 au plus) |
+| `PATCH /notifications/:id/read`                            | Marque une notification comme lue ; 404 si elle est à un autre acheteur              |
+
+Les emails partent ensuite par SMTP (`SMTP_HOST`, `SMTP_PORT` ; Mailpit en développement, http://localhost:8026). Une panne du serveur SMTP ne bloque pas les notifications : l'envoi est réessayé avec un délai croissant, 20 fois au plus (environ 3 heures). Un email refusé définitivement ou abandonné reste en base au statut `ECHEC`. Si le service s'arrête juste après un envoi, l'email peut partir une seconde fois, avec le même `Message-ID`.
 
 ## Flux Git
 

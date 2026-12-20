@@ -8,6 +8,7 @@ export * from './outbox';
 export * from './outbox-event.entity';
 export * from './outbox-relay.service';
 export * from './outbox.module';
+export * from './price-changed';
 export * from './queue-consumer';
 export * from './rabbitmq-event-publisher';
 export * from './topology';

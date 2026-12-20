@@ -1,6 +1,7 @@
 import {
   parseRolesHeader,
   readGatewayIdentity,
+  USER_EMAIL_HEADER,
   USER_ID_HEADER,
   USER_ROLES_HEADER,
 } from './gateway-identity';
@@ -46,6 +47,33 @@ describe('readGatewayIdentity', () => {
     expect(
       readGatewayIdentity({ [USER_ID_HEADER]: ' abc ', [USER_ROLES_HEADER]: b64('["admin"]') }),
     ).toEqual({ id: 'abc', roles: ['admin'] });
+  });
+
+  const withEmail = (email: string | string[]) =>
+    readGatewayIdentity({
+      [USER_ID_HEADER]: 'abc',
+      [USER_ROLES_HEADER]: b64('["acheteur"]'),
+      [USER_EMAIL_HEADER]: email,
+    });
+
+  it('ajoute l’adresse email si la gateway la transmet', () => {
+    expect(withEmail('alice@collector.test')).toEqual({
+      id: 'abc',
+      roles: ['acheteur'],
+      email: 'alice@collector.test',
+    });
+  });
+
+  it.each([
+    ['vide', ' '],
+    ['sans domaine', 'alice@'],
+    ['sans arobase', 'alice'],
+    ['avec deux arobases', 'a@b@c'],
+    ['avec un espace', 'alice @collector.test'],
+    ['trop longue', `${'a'.repeat(250)}@b.fr`],
+    ['répétée', ['a@b.fr', 'c@d.fr']],
+  ])('ignore une adresse %s', (_label, email) => {
+    expect(withEmail(email)).toEqual({ id: 'abc', roles: ['acheteur'] });
   });
 
   it('renvoie null si l’identifiant est vide', () => {

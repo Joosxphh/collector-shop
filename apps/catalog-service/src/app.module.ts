@@ -1,7 +1,7 @@
+import { AuthModule } from '@collector/auth';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ArticlesModule } from './articles/articles.module';
-import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { catalogDataSourceOptions } from './database/database.config';
 import { HealthModule } from './health/health.module';

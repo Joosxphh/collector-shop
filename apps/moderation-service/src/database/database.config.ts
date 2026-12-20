@@ -3,6 +3,7 @@ import type { DataSourceOptions } from 'typeorm';
 import { FraudAlert } from '../moderation/fraud-alert.entity';
 import { ModerationDecision } from '../moderation/moderation-decision.entity';
 import { ObservedPrice } from '../moderation/observed-price.entity';
+import { PriceChange } from '../moderation/price-change.entity';
 import { MODERATION_MIGRATIONS } from './migrations';
 
 const DEFAULT_SCHEMA = 'moderation';
@@ -28,7 +29,7 @@ export function moderationDataSourceOptions(
     type: 'postgres',
     url: url.toString(),
     schema,
-    entities: [ModerationDecision, FraudAlert, ObservedPrice, OutboxEvent],
+    entities: [ModerationDecision, PriceChange, FraudAlert, ObservedPrice, OutboxEvent],
     migrations: MODERATION_MIGRATIONS,
     migrationsTableName: 'typeorm_migrations',
     migrationsRun: env.MODERATION_DB_MIGRATIONS_RUN !== 'false',

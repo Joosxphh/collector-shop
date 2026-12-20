@@ -127,6 +127,9 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
       payload: {
         articleId: body.id,
         sellerId: SELLER['x-user-id'],
+        title: article.title,
+        categoryId: article.categoryId,
+        price: { amountInCents: article.priceCents, currency: 'EUR' },
         publishedAt: article.publishedAt?.toISOString(),
       },
     });

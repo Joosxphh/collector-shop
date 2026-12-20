@@ -1,10 +1,5 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
-
-/** Nom qualifié dans le schéma configuré (« moderation » par défaut). */
-function qualified(queryRunner: QueryRunner, name: string): string {
-  const { schema } = queryRunner.connection.options as { schema?: string };
-  return `"${schema ?? 'moderation'}"."${name}"`;
-}
+import { qualified } from './migration-helpers';
 
 /** US-07 (COL-15) : décisions, alertes de fraude, prix observés et outbox (ADR 0012). */
 export class CreateModeration1797800000000 implements MigrationInterface {

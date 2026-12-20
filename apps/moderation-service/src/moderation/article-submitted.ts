@@ -1,10 +1,7 @@
 import { type CollectorEvent, EventTypes } from '@collector/contracts';
-import { invalid, isRecord, isText, isUuid, parseEnvelope } from '@collector/messaging';
+import { invalid, isMoney, isText, isUuid, parseEnvelope } from '@collector/messaging';
 
 export type ArticleSubmitted = CollectorEvent<typeof EventTypes.ARTICLE_SUBMITTED>;
-
-/** Bornes d'un integer PostgreSQL. */
-const MAX_INTEGER = 2 ** 31 - 1;
 
 /**
  * Lit et valide article.submitted. Seule la forme est contrôlée ici : une description vide,
@@ -29,7 +26,7 @@ export function parseArticleSubmitted(content: Buffer): ArticleSubmitted {
   if (!Array.isArray(photoUrls) || !photoUrls.every((url) => typeof url === 'string')) {
     invalid('payload.photoUrls doit être une liste de chaînes');
   }
-  if (!isRecord(price) || price.currency !== 'EUR' || !isInteger(price.amountInCents)) {
+  if (!isMoney(price)) {
     invalid('payload.price doit être un montant entier en centimes d’euro');
   }
   return {
@@ -44,8 +41,4 @@ export function parseArticleSubmitted(content: Buffer): ArticleSubmitted {
       price: { amountInCents: price.amountInCents, currency: 'EUR' },
     },
   };
-}
-
-function isInteger(value: unknown): value is number {
-  return Number.isInteger(value) && Math.abs(value as number) <= MAX_INTEGER;
 }
