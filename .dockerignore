@@ -10,3 +10,5 @@
 !.env.example
 infra
 docs
+**/test-results
+**/playwright-report

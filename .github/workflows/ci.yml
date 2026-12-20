@@ -2,6 +2,7 @@
 #
 # Graphe des jobs :
 #   quality ──> build
+#           └─> e2e
 #   tests ────> sonarcloud
 #   security
 #
@@ -189,6 +190,62 @@ jobs:
           image-ref: collector/notification-service:ci
           severity: CRITICAL
           exit-code: '1'
+
+      - name: Construction de l'image web
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/web/Dockerfile -t collector/web:ci .
+
+      - name: Trivy, image web (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/web:ci
+          severity: CRITICAL
+          exit-code: '1'
+
+  # Parcours principaux dans Chrome (Playwright) : application web, gateway Envoy (JWT),
+  # services, RabbitMQ, PostgreSQL et Keycloak avec le realm du dépôt. Voir docs/ci.md.
+  e2e:
+    name: Tests de bout en bout (Playwright)
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      # Téléchargement des images pendant le build (docker compose pull est sans état).
+      - name: Téléchargement des images de la pile
+        run: docker compose pull --quiet &> /tmp/pull.log &
+      - name: Build des services et de l'application web
+        run: pnpm build
+      # Projet compose collector-e2e : attente des contrôles de santé (realm importé).
+      - name: Démarrage de la pile
+        run: apps/web/e2e/stack.sh up
+      # Chrome est fourni par l'image ubuntu-24.04 du runner (channel: 'chrome').
+      - name: Parcours Playwright
+        run: pnpm --filter @collector/web test:e2e
+      - name: Rapport Playwright (traces des échecs)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+      - name: Arrêt de la pile
+        if: always()
+        run: apps/web/e2e/stack.sh down
 
   build:
     name: Build
