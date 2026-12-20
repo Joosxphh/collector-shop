@@ -1,0 +1,29 @@
+# Validation des JWT Keycloak sur la route protégée de notification-service : mêmes règles que
+# securitypolicy-catalog.yaml, avec en plus l'adresse email de l'acheteur (ADR 0014).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: notification-service-jwt
+  namespace: collector
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: notification-service
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: http://localhost:8180/realms/collector
+        audiences:
+          - collector-api
+        remoteJWKS:
+          uri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs
+        # Envoy remplace tout en-tête de même nom envoyé par le client, ou le retire si le
+        # claim est absent du jeton.
+        claimToHeaders:
+          - header: x-user-id
+            claim: sub
+          - header: x-user-roles
+            claim: realm_access.roles
+          - header: x-user-email
+            claim: email

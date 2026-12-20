@@ -226,3 +226,9 @@ secret() { kubectl -n collector get secret collector-rabbitmq-default-user -o "j
 RABBITMQ_API=http://localhost:15698/api RABBITMQ_USER="$(secret username)" \
   RABBITMQ_PASSWORD="$(secret password)" infra/k8s/lab/test-auth.sh
 ```
+
+`install.sh` déploie aussi notification-service (COL-18 à COL-20), exposé sur `http://localhost:8080/api/notification` : `/health` est public, le reste exige un jeton. Ses emails arrivent dans le Mailpit de docker compose (http://localhost:8026), par un relais ouvert par le script. Le parcours de bout en bout, de la soumission d'un article à la notification et à l'email, se vérifie avec :
+
+```bash
+infra/k8s/lab/rabbitmq/06-notifications.sh
+```

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Installe RabbitMQ (Cluster Operator, 3 nœuds) dans le labo collector-lab et y branche
-# catalog-service et moderation-service (COL-30). Idempotent : peut être relancé.
+# catalog-service, moderation-service (COL-30) et notification-service (COL-18). Idempotent : peut être relancé.
 #
 # Prérequis : labo créé par ../setup.sh et infrastructure de développement démarrée
-# (pnpm infra:up : PostgreSQL et Keycloak).
+# (pnpm infra:up : PostgreSQL, Keycloak et Mailpit).
 # Usage : infra/k8s/lab/rabbitmq/install.sh
 set -euo pipefail
 # shellcheck source=infra/k8s/lab/rabbitmq/lib.sh
@@ -13,6 +13,8 @@ CERT_MANAGER_VERSION="v1.21.4"
 CERT_MANAGER_SHA256="f991562a22be0eebbcc6d77da3cb12ae600648774a193f36233ecbeeff230e41"
 OPERATOR_VERSION="v2.23.3"
 OPERATOR_SHA256="3ccd8a7c8a7f319ff21c444f3599829242f3cc1c18ae2dedea170cfcefeb8681"
+# Port SMTP vu du cluster (SMTP_PORT de notification-service.yaml).
+SMTP_RELAY_PORT=1026
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
@@ -57,7 +59,8 @@ if [[ "$(pg -d postgres -qAtX -c "SELECT 1 FROM pg_database WHERE datname = '${L
   pg -d postgres -qX -c "CREATE DATABASE ${LAB_DB}"
 fi
 sql "CREATE SCHEMA IF NOT EXISTS catalog AUTHORIZATION catalog_user;
-     CREATE SCHEMA IF NOT EXISTS moderation AUTHORIZATION moderation_user;" 2>/dev/null
+     CREATE SCHEMA IF NOT EXISTS moderation AUTHORIZATION moderation_user;
+     CREATE SCHEMA IF NOT EXISTS notification AUTHORIZATION notification_user;" 2>/dev/null
 
 log "Secrets de connexion à ${LAB_DB} (lus dans .env, jamais versionnés)"
 ENV_FILE="${REPO_ROOT}/.env"
@@ -74,25 +77,42 @@ lab_secret() {
 }
 lab_secret catalog-service-lab CATALOG_DATABASE_URL
 lab_secret moderation-service MODERATION_DATABASE_URL
+lab_secret notification-service NOTIFICATION_DATABASE_URL
+
+log "Relais host.k3d.internal:${SMTP_RELAY_PORT} -> Mailpit (docker compose)"
+# Même principe que les relais de setup.sh : lié à la seule passerelle du réseau de k3d.
+gateway_ip="$(docker network inspect k3d-collector-lab --format '{{(index .IPAM.Config 0).Gateway}}')"
+docker rm -f collector-lab-mailpit-relay >/dev/null 2>&1 || true
+docker run -d --name collector-lab-mailpit-relay --network host --restart unless-stopped \
+  alpine/socat:1.8.0.3 \
+  "TCP-LISTEN:${SMTP_RELAY_PORT},bind=${gateway_ip},fork,reuseaddr" \
+  "TCP:127.0.0.1:${MAILPIT_SMTP_PORT:-1026}" >/dev/null
 
 log "Images des services"
-for service in catalog-service moderation-service; do
+SERVICES=(catalog-service moderation-service notification-service)
+IMAGES=()
+for service in "${SERVICES[@]}"; do
   docker build -q -f "${REPO_ROOT}/apps/${service}/Dockerfile" -t "collector/${service}:dev" "${REPO_ROOT}"
+  IMAGES+=("collector/${service}:dev")
 done
-k3d image import collector/catalog-service:dev collector/moderation-service:dev -c collector-lab
+k3d image import "${IMAGES[@]}" -c collector-lab
 
-log "Déploiement de catalog-service et moderation-service"
-k apply -f "${LAB_DIR}/../catalog-service.yaml" -f "${LAB_DIR}/moderation-service.yaml"
+log "Déploiement des services et des routes de notification-service"
+k apply -f "${LAB_DIR}/../catalog-service.yaml" -f "${LAB_DIR}/moderation-service.yaml" \
+  -f "${LAB_DIR}/notification-service.yaml" -f "${LAB_DIR}/httproute-notification.yaml" \
+  -f "${LAB_DIR}/securitypolicy-notification.yaml"
 k patch deployment catalog-service --patch-file "${LAB_DIR}/catalog-service.patch.yaml"
 # Les images gardent la même étiquette : redémarrage pour prendre la dernière construite.
-k rollout restart deployment/catalog-service deployment/moderation-service
-k rollout status deployment/catalog-service --timeout=3m
-k rollout status deployment/moderation-service --timeout=3m
+k rollout restart "${SERVICES[@]/#/deployment/}"
+for service in "${SERVICES[@]}"; do
+  k rollout status "deployment/${service}" --timeout=3m
+done
 
 log "Vérification : files quorum répliquées sur les 3 nœuds"
 # catalog-service ne déclare moderation.articles qu'à son premier envoi, moderation-service au
 # démarrage ; les sondes répondent avant la fin de la connexion à RabbitMQ.
-for queue in "${QUEUE}" "${DLQ}" "${RESULTS_QUEUE}"; do
+for queue in "${QUEUE}" "${DLQ}" "${RESULTS_QUEUE}" notification.published-articles \
+  notification.price-changes; do
   for _ in $(seq 1 30); do
     online="$(queue_info "${queue}" | jq -r '.online | length')"
     [[ "${online}" == "3" ]] && break
@@ -101,4 +121,4 @@ for queue in "${QUEUE}" "${DLQ}" "${RESULTS_QUEUE}"; do
   check "réplicas en ligne de ${queue}" 3 "${online:-0}"
 done
 finish
-echo "Scénarios : ${LAB_DIR}/01-nominal.sh ... 05-duplicate.sh"
+echo "Scénarios : ${LAB_DIR}/01-nominal.sh ... 05-duplicate.sh, 06-notifications.sh"

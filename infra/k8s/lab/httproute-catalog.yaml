@@ -28,7 +28,7 @@ spec:
         # Route publique : aucun en-tête d'identité ne doit pouvoir être forgé par le client.
         - type: RequestHeaderModifier
           requestHeaderModifier:
-            remove: ['x-user-id', 'x-user-roles']
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
       backendRefs:
         - name: catalog-service
           port: 80
@@ -46,7 +46,7 @@ spec:
               replacePrefixMatch: /categories
         - type: RequestHeaderModifier
           requestHeaderModifier:
-            remove: ['x-user-id', 'x-user-roles']
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
       backendRefs:
         - name: catalog-service
           port: 80
@@ -64,7 +64,7 @@ spec:
               replacePrefixMatch: /articles
         - type: RequestHeaderModifier
           requestHeaderModifier:
-            remove: ['x-user-id', 'x-user-roles']
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
       backendRefs:
         - name: catalog-service
           port: 80
@@ -88,6 +88,10 @@ spec:
             path:
               type: ReplacePrefixMatch
               replacePrefixMatch: /
+        # Adresse email : non transmise à ce service, donc jamais fiable ici.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-email']
       backendRefs:
         - name: catalog-service
           port: 80
