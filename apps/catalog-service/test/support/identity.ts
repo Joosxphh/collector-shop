@@ -1,5 +1,4 @@
-import type { Role } from '../../src/auth/gateway-identity';
-import { USER_ID_HEADER, USER_ROLES_HEADER } from '../../src/auth/gateway-identity';
+import { type Role, USER_ID_HEADER, USER_ROLES_HEADER } from '@collector/auth';
 
 /**
  * En-têtes d'identité tels qu'Envoy Gateway les transmet après validation du JWT

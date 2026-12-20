@@ -1,7 +1,5 @@
+import { type AuthenticatedUser, CurrentUser, Roles } from '@collector/auth';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/gateway-identity';
-import { Roles } from '../auth/roles.decorator';
 import type { Page, PublicArticleResponse, SubmittedArticleResponse } from './article.response';
 import { ArticlesService } from './articles.service';
 import { ChangePriceDto } from './dto/change-price.dto';

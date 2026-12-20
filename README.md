@@ -15,6 +15,7 @@ collector-shop/
 │   ├── notification-service/   # Service notifications (NestJS, port 3003)
 │   └── web/                    # Application web (Next.js App Router, port 3000)
 ├── packages/
+│   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
 │   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 ├── infra/
@@ -104,7 +105,9 @@ Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013
 - `QueueConsumer` : classe de base d'un consommateur (file quorum, essais, lettres mortes) ;
 - `parseEnvelope` et `UnprocessableMessageError` : validation des messages reçus.
 
-Après une modification de `packages/contracts` ou de `packages/messaging`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
+Le paquet `@collector/auth` (`packages/auth`, [ADR 0014](docs/adr/0014-identite-partagee-et-notifications.md)) leur fournit l'identité transmise par la gateway et le contrôle des rôles (`@Roles`).
+
+Après une modification d'un paquet de `packages/`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
 
 catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. Dans tous les cas, l'acquittement est manuel :
 
@@ -131,6 +134,19 @@ Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane es
 Le vendeur propriétaire change le prix d'un article publié avec `PATCH /articles/:id/price` (`{ "priceCents": 9500 }`). Réponses : 403 pour un autre vendeur, 404 si l'article n'existe pas, 409 s'il n'est pas publié. Chaque prix est conservé avec sa date dans `catalog.price_history`.
 
 moderation-service enregistre chaque changement et émet `fraud.alert` (motif `VARIATION_PRIX_ANORMALE`) si l'écart dépasse 50 % de l'ancien prix, à la hausse ou à la baisse (`MODERATION_MAX_PRICE_VARIATION_PERCENT`). L'article reste publié. Le backlog ne fixe pas ce seuil : 50 % est une valeur provisoire, à valider avec la direction. Chaque changement est comparé au prix précédent : une suite de petites variations ne déclenche pas d'alerte.
+
+### Préférences et centres d'intérêt (US-10)
+
+API de notification-service, réservée au rôle `acheteur` (que les vendeurs ont aussi) :
+
+| Requête                                                | Effet                                                                                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `GET /interests`                                       | Catégories suivies                                                                      |
+| `PUT /interests/:categoryId`, `DELETE` pour la retirer | S'abonne à une catégorie                                                                |
+| `GET /preferences`                                     | Canaux choisis                                                                          |
+| `PATCH /preferences`                                   | Modifie seulement les canaux fournis, par exemple `{ "newArticle": { "email": true } }` |
+
+Il y a deux types de notification, `newArticle` et `priceChange`, et deux canaux, `inApp` (activé par défaut) et `email` (désactivé par défaut).
 
 ## Flux Git
 

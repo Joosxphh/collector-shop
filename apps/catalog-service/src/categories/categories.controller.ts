@@ -1,5 +1,5 @@
+import { Roles } from '@collector/auth';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { Roles } from '../auth/roles.decorator';
 import { CategoriesService } from './categories.service';
 import type { Category } from './category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';

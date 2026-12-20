@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '@collector/auth';
 import { createEvent, EventTypes } from '@collector/contracts';
 import { enqueueEvent, OutboxRelay } from '@collector/messaging';
 import {
@@ -9,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
-import type { AuthenticatedUser } from '../auth/gateway-identity';
 import { CategoriesService } from '../categories/categories.service';
 import { SERVICE_NAME } from '../service.constants';
 import { ShopsService } from '../shops/shops.service';

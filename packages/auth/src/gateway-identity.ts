@@ -3,7 +3,7 @@
  *
  * La SecurityPolicy de la gateway valide le JWT Keycloak puis recopie des claims en
  * en-têtes (claimToHeaders) ; Envoy écrase tout en-tête de même nom envoyé par le client.
- * Voir infra/k8s/lab/securitypolicy-catalog.yaml.
+ * Voir infra/k8s/lab/securitypolicy-*.yaml.
  */
 
 /** Claim `sub` du jeton. */
@@ -15,6 +15,9 @@ export const USER_ID_HEADER = 'x-user-id';
  */
 export const USER_ROLES_HEADER = 'x-user-roles';
 
+/** Claim `email` du jeton, transmis seulement aux services qui en ont besoin (notifications). */
+export const USER_EMAIL_HEADER = 'x-user-email';
+
 export const ROLES = ['acheteur', 'vendeur', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -22,6 +25,8 @@ export interface AuthenticatedUser {
   id: string;
   /** Tous les rôles de realm du jeton, y compris ceux ajoutés par défaut par Keycloak. */
   roles: string[];
+  /** Adresse du compte, si la route de la gateway la transmet. */
+  email?: string;
 }
 
 type HeaderValue = string | string[] | undefined;
@@ -55,6 +60,12 @@ export function parseRolesHeader(value: HeaderValue): string[] | null {
   return null;
 }
 
+/** Contrôle de forme seulement : l'adresse vient de Keycloak. 254 caractères au plus (RFC 5321). */
+function isEmail(value: string): boolean {
+  const [local, domain, ...rest] = value.split('@');
+  return value.length <= 254 && !/\s/.test(value) && rest.length === 0 && !!local && !!domain;
+}
+
 /** Reconstitue l'utilisateur à partir des en-têtes, ou `null` s'ils manquent ou sont invalides. */
 export function readGatewayIdentity(
   headers: Record<string, HeaderValue>,
@@ -64,5 +75,6 @@ export function readGatewayIdentity(
   if (id === undefined || roles === null) {
     return null;
   }
-  return { id, roles };
+  const email = single(headers[USER_EMAIL_HEADER]);
+  return { id, roles, ...(email && isEmail(email) ? { email } : {}) };
 }

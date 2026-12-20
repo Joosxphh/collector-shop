@@ -203,7 +203,7 @@ Nettoyage : `k3d cluster delete collector-lab && docker rm -f collector-lab-keyc
 | `infra/k8s/lab/securitypolicy-catalog.yaml` | validation JWT et `claimToHeaders`                                                                       |
 | `infra/k8s/lab/networkpolicy-catalog.yaml`  | seuls les proxys Envoy joignent catalog-service                                                          |
 | `infra/k8s/lab/catalog-service.yaml`        | Deployment (sondes, non root, système de fichiers en lecture seule) et Service                           |
-| `apps/catalog-service/src/auth/`            | `@Roles`, `RolesGuard`, décodage des en-têtes de la gateway                                              |
+| `packages/auth/` (COL-18)                   | `@Roles`, `RolesGuard`, décodage des en-têtes de la gateway                                              |
 | `apps/catalog-service/src/categories/`      | endpoint de test `POST /categories` réservé à admin                                                      |
 
 ### Configuration Keycloak

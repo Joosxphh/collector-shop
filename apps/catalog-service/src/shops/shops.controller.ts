@@ -1,7 +1,5 @@
+import { type AuthenticatedUser, CurrentUser, Roles } from '@collector/auth';
 import { Body, Controller, Get, Post } from '@nestjs/common';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/gateway-identity';
-import { Roles } from '../auth/roles.decorator';
 import { CreateShopDto } from './dto/create-shop.dto';
 import { type ShopResponse, toShopResponse } from './shop.response';
 import { ShopsService } from './shops.service';
