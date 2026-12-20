@@ -12,18 +12,22 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import { CategoriesService } from '../categories/categories.service';
 import { SERVICE_NAME } from '../service.constants';
+import { Shop } from '../shops/shop.entity';
 import { ShopsService } from '../shops/shops.service';
 import { ArticleStatus } from './article-status';
 import { Article } from './article.entity';
 import {
   type Page,
+  type SellerArticleResponse,
   type PublicArticleResponse,
   type SubmittedArticleResponse,
   toPublicArticle,
+  toSellerArticle,
   toSubmittedArticle,
 } from './article.response';
 import type { CreateArticleDto } from './dto/create-article.dto';
 import type { ListArticlesQuery } from './dto/list-articles.query';
+import type { SellerArticlesQuery } from './dto/seller-articles.query';
 import { PriceHistory } from './price-history.entity';
 
 @Injectable()
@@ -42,6 +46,7 @@ export class ArticlesService {
     const [items, total] = await this.articles.findAndCount({
       where: { status: ArticleStatus.PUBLIE, ...(categoryId ? { categoryId } : {}) },
       // Ordre total (id en dernier) : pagination stable même à date de publication égale.
+      relations: { shop: true },
       order: { publishedAt: 'DESC', createdAt: 'DESC', id: 'ASC' },
       skip: (page - 1) * limit,
       take: limit,
@@ -55,9 +60,34 @@ export class ArticlesService {
     };
   }
 
+  /** Articles du vendeur, tous statuts, les plus récents d'abord (espace vendeur). */
+  async listMine(
+    sellerId: string,
+    query: SellerArticlesQuery,
+  ): Promise<Page<SellerArticleResponse>> {
+    const { page, limit, shopId } = query;
+    const [items, total] = await this.articles.findAndCount({
+      where: { sellerId, ...(shopId ? { shopId } : {}) },
+      relations: { shop: true },
+      order: { createdAt: 'DESC', id: 'ASC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return {
+      items: items.map(toSellerArticle),
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
   /** Article publié ; 404 sinon (un article non publié n'est pas révélé). */
   async getPublished(id: string): Promise<PublicArticleResponse> {
-    const article = await this.articles.findOneBy({ id, status: ArticleStatus.PUBLIE });
+    const article = await this.articles.findOne({
+      where: { id, status: ArticleStatus.PUBLIE },
+      relations: { shop: true },
+    });
     if (!article) {
       throw new NotFoundException('Article introuvable');
     }
@@ -114,6 +144,7 @@ export class ArticlesService {
           price: { amountInCents: saved.priceCents, currency: 'EUR' },
         }),
       );
+      saved.shop = shop;
       return saved;
     });
 
@@ -148,6 +179,8 @@ export class ArticlesService {
       if (article.status !== ArticleStatus.PUBLIE) {
         throw new ConflictException('Seul le prix d’un article publié peut être modifié');
       }
+      // Chargée à part : FOR UPDATE ne s'applique pas au côté facultatif d'une jointure.
+      article.shop = (await manager.findOneBy(Shop, { id: article.shopId })) ?? undefined;
       const previousCents = article.priceCents;
       if (previousCents === priceCents) {
         return { article, changed: false };

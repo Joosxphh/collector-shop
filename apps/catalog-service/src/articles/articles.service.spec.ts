@@ -16,7 +16,7 @@ import type { CreateArticleDto } from './dto/create-article.dto';
 import { PriceHistory } from './price-history.entity';
 
 describe('ArticlesService', () => {
-  let repository: jest.Mocked<Pick<Repository<Article>, 'findAndCount' | 'findOneBy'>>;
+  let repository: jest.Mocked<Pick<Repository<Article>, 'findAndCount' | 'findOne'>>;
   let saved: object[];
   let dataSource: Pick<DataSource, 'transaction'>;
   let shops: jest.Mocked<Pick<ShopsService, 'getOwnedShop'>>;
@@ -27,13 +27,16 @@ describe('ArticlesService', () => {
   let service: ArticlesService;
 
   beforeEach(() => {
-    repository = { findAndCount: jest.fn(), findOneBy: jest.fn() } as never;
+    repository = { findAndCount: jest.fn(), findOne: jest.fn() } as never;
     saved = [];
     stored = null;
     outboxed = [];
     // Transaction simulée : enregistre ce qui est sauvegardé, crée l'id comme @BeforeInsert.
     const manager = {
       findOne: jest.fn(async () => stored),
+      findOneBy: jest.fn(async () =>
+        Object.assign(new Shop(), { id: 'shop-1', name: 'Vintage 80s' }),
+      ),
       create: (entity: new () => object, data: object) => Object.assign(new entity(), data),
       save: jest.fn(async (entity: Article | PriceHistory) => {
         entity.assignId();
@@ -103,9 +106,12 @@ describe('ArticlesService', () => {
     });
 
     it('renvoie 404 pour un article non publié ou absent', async () => {
-      repository.findOneBy.mockResolvedValue(null);
+      repository.findOne.mockResolvedValue(null);
       await expect(service.getPublished('a1')).rejects.toBeInstanceOf(NotFoundException);
-      expect(repository.findOneBy).toHaveBeenCalledWith({ id: 'a1', status: ArticleStatus.PUBLIE });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id: 'a1', status: ArticleStatus.PUBLIE },
+        relations: { shop: true },
+      });
     });
   });
 
