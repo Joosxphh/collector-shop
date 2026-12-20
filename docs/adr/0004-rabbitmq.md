@@ -1,7 +1,8 @@
 # ADR 0004 : RabbitMQ pour la communication asynchrone
 
-- Statut : acceptée
+- Statut : acceptée (COL-30)
 - Date : 2026-12-16
+- Validation : [protocole d'expérimentation COL-30](../experiments/col-30-rabbitmq-kubernetes.md)
 
 ## Contexte
 

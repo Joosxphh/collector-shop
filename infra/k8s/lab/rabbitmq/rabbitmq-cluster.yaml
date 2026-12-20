@@ -1,0 +1,30 @@
+# Cluster RabbitMQ à 3 nœuds, géré par le RabbitMQ Cluster Operator (COL-30).
+# L'opérateur crée le StatefulSet, les Services, la configuration de cluster et un Secret
+# collector-rabbitmq-default-user (identifiants générés), lu par les services.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: collector-rabbitmq
+  namespace: collector
+spec:
+  replicas: 3
+  # Même version que docker-compose.yml et que les tests d'intégration.
+  image: rabbitmq:4.4.2-management-alpine
+  persistence:
+    storageClassName: local-path
+    storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+  # Arrêt volontaire d'un nœud : l'opérateur attend que les files quorum gardent leur majorité,
+  # dans cette limite (7 jours par défaut).
+  terminationGracePeriodSeconds: 60
+  rabbitmq:
+    additionalConfig: |
+      # 2 Go par défaut avec l'opérateur : trop pour un poste de développement, où le seuil
+      # atteint bloquerait tous les envois.
+      disk_free_limit.absolute = 500MB
