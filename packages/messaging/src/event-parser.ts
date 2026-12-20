@@ -1,4 +1,9 @@
-import { ENVELOPE_VERSION, type EventEnvelope, type EventType } from '@collector/contracts';
+import {
+  ENVELOPE_VERSION,
+  type EventEnvelope,
+  type EventType,
+  type Money,
+} from '@collector/contracts';
 
 /**
  * Message qui ne pourra jamais être traité, quel que soit le nombre d'essais (contenu
@@ -21,6 +26,19 @@ export function isText(value: unknown): value is string {
 
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
+}
+
+/** Bornes d'un integer PostgreSQL. */
+const MAX_INTEGER = 2 ** 31 - 1;
+
+/** Montant entier en centimes d'euro ; le signe n'est pas contrôlé. */
+export function isMoney(value: unknown): value is Money {
+  return (
+    isRecord(value) &&
+    value.currency === 'EUR' &&
+    Number.isInteger(value.amountInCents) &&
+    Math.abs(value.amountInCents as number) <= MAX_INTEGER
+  );
 }
 
 /** Écarte le message : il partira en lettres mortes. */

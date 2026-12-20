@@ -26,9 +26,12 @@ export const RejectionReasons = {
 
 export type RejectionReason = (typeof RejectionReasons)[keyof typeof RejectionReasons];
 
-/** Motifs d'alerte de fraude, qui envoient l'article en revue manuelle (US-07). */
+/** Motifs d'alerte de fraude. */
 export const FraudReasons = {
+  /** Prix très supérieur à ceux de la catégorie : l'article passe en revue manuelle (US-07). */
   PRIX_ANORMAL: 'PRIX_ANORMAL',
+  /** Changement de prix trop important sur un article publié (US-09). */
+  VARIATION_PRIX_ANORMALE: 'VARIATION_PRIX_ANORMALE',
 } as const;
 
 export type FraudReason = (typeof FraudReasons)[keyof typeof FraudReasons];
@@ -62,8 +65,11 @@ export interface ArticlePublishedPayload {
   publishedAt: string;
 }
 
+/** Prix d'un article publié modifié par son vendeur (US-09). */
 export interface ArticlePriceChangedPayload {
   articleId: string;
+  sellerId: string;
+  title: string;
   previousPrice: Money;
   newPrice: Money;
 }

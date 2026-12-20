@@ -45,6 +45,18 @@ export function isAbnormalPrice(priceCents: number, medianCents: number | null):
 }
 
 /**
+ * Variation de prix suspecte (US-09) : écart strictement supérieur à maxPercent % de l'ancien
+ * prix, à la hausse comme à la baisse. Calcul en entiers, sans arrondi.
+ */
+export function isSuspiciousVariation(
+  previousCents: number,
+  newCents: number,
+  maxPercent: number,
+): boolean {
+  return Math.abs(newCents - previousCents) * 100 > maxPercent * previousCents;
+}
+
+/**
  * Contrôle automatique d'un article (US-07, US-08). Tous les motifs de rejet sont relevés, pour que
  * le vendeur corrige son annonce en une fois. Un rejet l'emporte sur la mise en revue : seul
  * un article conforme par ailleurs mérite l'attention d'un modérateur.

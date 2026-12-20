@@ -14,8 +14,17 @@ export const MODERATION_ARTICLES_QUEUE: ConsumerQueue = {
   bindings: [EventTypes.ARTICLE_SUBMITTED],
 };
 
+/** Changements de prix à analyser par moderation-service (US-09). */
+export const MODERATION_PRICE_CHANGES_QUEUE: ConsumerQueue = {
+  name: 'moderation.price-changes',
+  bindings: [EventTypes.ARTICLE_PRICE_CHANGED],
+};
+
 /**
  * Files déclarées aussi par les services qui publient, avant leur premier envoi : leurs
  * événements sont conservés même si le consommateur n'a encore jamais démarré.
  */
-export const PREDECLARED_QUEUES: readonly ConsumerQueue[] = [MODERATION_ARTICLES_QUEUE];
+export const PREDECLARED_QUEUES: readonly ConsumerQueue[] = [
+  MODERATION_ARTICLES_QUEUE,
+  MODERATION_PRICE_CHANGES_QUEUE,
+];

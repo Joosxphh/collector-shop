@@ -92,6 +92,7 @@ Principaux payloads :
 | `article.approved`        | `articleId`, `moderatorId`                                                                  |
 | `article.rejected`        | `articleId`, `moderatorId`, `reasons` (liste d'au moins un motif)                           |
 | `article.review_required` | `articleId`, `reasons` (liste d'au moins une raison)                                        |
+| `article.price_changed`   | `articleId`, `sellerId`, `title`, `previousPrice`, `newPrice`                               |
 | `fraud.alert`             | `sellerId`, `articleId` (facultatif), `severity`, `reason`                                  |
 
 Les motifs connus sont dans `RejectionReasons` et `FraudReasons` ; un consommateur doit accepter un motif qu'il ne connaît pas.
@@ -105,13 +106,13 @@ Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013
 
 Après une modification de `packages/contracts` ou de `packages/messaging`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
 
-catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles`. Dans les deux cas, l'acquittement est manuel :
+catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. Dans tous les cas, l'acquittement est manuel :
 
 - un message impossible à traiter (invalide, ou pour le catalogue visant un article inconnu ou contraire à une décision déjà appliquée) part aussitôt dans la file de lettres mortes, `<file>.dlq` ;
 - un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
 - un message en double est acquitté sans effet.
 
-La file `moderation.articles` est aussi déclarée par catalog-service avant son premier envoi (`PREDECLARED_QUEUES` dans `packages/contracts`) : un article soumis avant le premier démarrage de moderation-service y attend son contrôle.
+Les files `moderation.articles` et `moderation.price-changes` sont aussi déclarées par catalog-service avant son premier envoi (`PREDECLARED_QUEUES` dans `packages/contracts`) : un article soumis avant le premier démarrage de moderation-service y attend son contrôle.
 
 ### Modération automatique (US-07, US-08)
 
@@ -124,6 +125,12 @@ La file `moderation.articles` est aussi déclarée par catalog-service avant son
 | Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
 
 Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; le contrôle du prix ne s'applique qu'à partir de 5 articles approuvés dans la catégorie (`MODERATION_MIN_APPROVED_ARTICLES`).
+
+### Changement de prix et fraude (US-09)
+
+Le vendeur propriétaire change le prix d'un article publié avec `PATCH /articles/:id/price` (`{ "priceCents": 9500 }`). Réponses : 403 pour un autre vendeur, 404 si l'article n'existe pas, 409 s'il n'est pas publié. Chaque prix est conservé avec sa date dans `catalog.price_history`.
+
+moderation-service enregistre chaque changement et émet `fraud.alert` (motif `VARIATION_PRIX_ANORMALE`) si l'écart dépasse 50 % de l'ancien prix, à la hausse ou à la baisse (`MODERATION_MAX_PRICE_VARIATION_PERCENT`). L'article reste publié. Le backlog ne fixe pas ce seuil : 50 % est une valeur provisoire, à valider avec la direction. Chaque changement est comparé au prix précédent : une suite de petites variations ne déclenche pas d'alerte.
 
 ## Flux Git
 

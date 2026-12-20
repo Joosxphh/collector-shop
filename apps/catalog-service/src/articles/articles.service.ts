@@ -1,6 +1,12 @@
 import { createEvent, EventTypes } from '@collector/contracts';
 import { enqueueEvent, OutboxRelay } from '@collector/messaging';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/gateway-identity';
@@ -112,6 +118,66 @@ export class ArticlesService {
     });
 
     this.outbox.notify();
+    return toSubmittedArticle(article);
+  }
+
+  /**
+   * Changement de prix d'un article publié par son vendeur (US-09).
+   *
+   * 404 si l'article n'existe pas, 403 s'il est à un autre vendeur, 409 s'il n'est pas publié.
+   * Prix, historique et événement article.price_changed sont enregistrés dans une même
+   * transaction (outbox, ADR 0012). L'article est verrouillé : deux changements simultanés se
+   * suivent, et chacun annonce le bon prix précédent. Un prix identique ne change rien.
+   */
+  async changePrice(
+    user: AuthenticatedUser,
+    id: string,
+    priceCents: number,
+  ): Promise<SubmittedArticleResponse> {
+    const { article, changed } = await this.dataSource.transaction(async (manager) => {
+      const article = await manager.findOne(Article, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!article) {
+        throw new NotFoundException('Article introuvable');
+      }
+      if (article.sellerId !== user.id) {
+        throw new ForbiddenException('Cet article ne vous appartient pas');
+      }
+      if (article.status !== ArticleStatus.PUBLIE) {
+        throw new ConflictException('Seul le prix d’un article publié peut être modifié');
+      }
+      const previousCents = article.priceCents;
+      if (previousCents === priceCents) {
+        return { article, changed: false };
+      }
+
+      article.priceCents = priceCents;
+      await manager.save(article);
+      await manager.save(
+        manager.create(PriceHistory, {
+          articleId: article.id,
+          priceCents,
+          shippingCents: article.shippingCents,
+        }),
+      );
+      await enqueueEvent(
+        manager,
+        createEvent(EventTypes.ARTICLE_PRICE_CHANGED, SERVICE_NAME, {
+          articleId: article.id,
+          sellerId: article.sellerId,
+          title: article.title,
+          previousPrice: { amountInCents: previousCents, currency: 'EUR' },
+          newPrice: { amountInCents: priceCents, currency: 'EUR' },
+        }),
+      );
+      return { article, changed: true };
+    });
+
+    if (changed) {
+      this.outbox.notify();
+    }
     return toSubmittedArticle(article);
   }
 }

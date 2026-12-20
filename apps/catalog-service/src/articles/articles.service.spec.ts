@@ -1,5 +1,10 @@
 import { OutboxEvent, type OutboxRelay } from '@collector/messaging';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import type { CategoriesService } from '../categories/categories.service';
 import { Shop } from '../shops/shop.entity';
@@ -18,14 +23,17 @@ describe('ArticlesService', () => {
   let categories: jest.Mocked<Pick<CategoriesService, 'exists'>>;
   let outboxed: Array<Pick<OutboxEvent, 'id' | 'type' | 'envelope'>>;
   let relay: jest.Mocked<Pick<OutboxRelay, 'notify'>>;
+  let stored: Article | null;
   let service: ArticlesService;
 
   beforeEach(() => {
     repository = { findAndCount: jest.fn(), findOneBy: jest.fn() } as never;
     saved = [];
+    stored = null;
     outboxed = [];
     // Transaction simulée : enregistre ce qui est sauvegardé, crée l'id comme @BeforeInsert.
     const manager = {
+      findOne: jest.fn(async () => stored),
       create: (entity: new () => object, data: object) => Object.assign(new entity(), data),
       save: jest.fn(async (entity: Article | PriceHistory) => {
         entity.assignId();
@@ -189,6 +197,71 @@ describe('ArticlesService', () => {
       await expect(service.submit(seller, dto)).rejects.toBeInstanceOf(BadRequestException);
       expect(dataSource.transaction).not.toHaveBeenCalled();
       expect(outboxed).toHaveLength(0);
+    });
+  });
+
+  describe('changement de prix (US-09)', () => {
+    const seller = { id: 'vendeur-1', roles: ['vendeur'] };
+
+    beforeEach(() => {
+      stored = Object.assign(new Article(), {
+        id: 'a1',
+        sellerId: 'vendeur-1',
+        title: 'Figurine Star Wars 1978',
+        status: ArticleStatus.PUBLIE,
+        priceCents: 12_000,
+        shippingCents: 800,
+      });
+    });
+
+    it('enregistre le prix, l’historique et l’événement dans une transaction', async () => {
+      const result = await service.changePrice(seller, 'a1', 9_500);
+
+      expect(result).toMatchObject({ id: 'a1', priceCents: 9_500 });
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(saved).toEqual([
+        stored,
+        expect.objectContaining({ articleId: 'a1', priceCents: 9_500, shippingCents: 800 }),
+      ]);
+      expect(outboxed.map(({ envelope }) => envelope)).toEqual([
+        expect.objectContaining({
+          type: 'article.price_changed',
+          payload: {
+            articleId: 'a1',
+            sellerId: 'vendeur-1',
+            title: 'Figurine Star Wars 1978',
+            previousPrice: { amountInCents: 12_000, currency: 'EUR' },
+            newPrice: { amountInCents: 9_500, currency: 'EUR' },
+          },
+        }),
+      ]);
+      expect(relay.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('n’enregistre ni ne publie rien si le prix est identique', async () => {
+      expect(await service.changePrice(seller, 'a1', 12_000)).toMatchObject({ priceCents: 12_000 });
+      expect(saved).toEqual([]);
+      expect(outboxed).toEqual([]);
+      expect(relay.notify).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['404 si l’article n’existe pas', () => (stored = null), NotFoundException],
+      [
+        '403 s’il est à un autre vendeur',
+        () => Object.assign(stored as Article, { sellerId: 'vendeur-2' }),
+        ForbiddenException,
+      ],
+      [
+        '409 s’il n’est pas publié',
+        () => Object.assign(stored as Article, { status: ArticleStatus.EN_REVUE }),
+        ConflictException,
+      ],
+    ])('renvoie %s, sans rien enregistrer', async (_case, arrange, error) => {
+      arrange();
+      await expect(service.changePrice(seller, 'a1', 9_500)).rejects.toBeInstanceOf(error);
+      expect(saved).toEqual([]);
+      expect(outboxed).toEqual([]);
     });
   });
 });

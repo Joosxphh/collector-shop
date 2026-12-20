@@ -1,5 +1,10 @@
 import type { ArticleSubmittedPayload } from '@collector/contracts';
-import { isAbnormalPrice, moderate, ModerationOutcome } from './moderation-rules';
+import {
+  isAbnormalPrice,
+  isSuspiciousVariation,
+  moderate,
+  ModerationOutcome,
+} from './moderation-rules';
 
 const MEDIAN = 5_000;
 
@@ -98,5 +103,18 @@ describe('US-08 : Bloquer les coordonnées personnelles (règles)', () => {
 
   it('contrôle aussi le titre', () => {
     expect(moderate(article({ title: 'Affiche 0612345678' }), MEDIAN).reasons).toEqual([REASON]);
+  });
+});
+
+describe('US-09 : Alerter la fraude (variation de prix)', () => {
+  it.each([
+    ['120 € -> 95 € (-21 %)', 12_000, 9_500, false],
+    ['-50 %, égal au seuil', 10_000, 5_000, false],
+    ['+50 %, égal au seuil', 10_000, 15_000, false],
+    ['-50,01 %', 10_000, 4_999, true],
+    ['+50,01 %', 10_000, 15_001, true],
+    ['petit prix doublé', 1, 2, true],
+  ])('%s', (_case, previous, next, suspicious) => {
+    expect(isSuspiciousVariation(previous, next, 50)).toBe(suspicious);
   });
 });
