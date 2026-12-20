@@ -75,3 +75,28 @@ describe('US-07 : Contrôle automatique de l’article (règles)', () => {
     });
   });
 });
+
+describe('US-08 : Bloquer les coordonnées personnelles (règles)', () => {
+  const REASON = 'COORDONNEES_PERSONNELLES';
+
+  it.each([
+    'Contactez-moi : jean.dupont@gmail.com',
+    'Appelez le 06 12 34 56 78',
+    'Tel +33612345678 pour négocier',
+  ])('US-08 Détection de coordonnées : %s', (description) => {
+    // Les exemples font moins de 50 caractères : les deux motifs sont relevés
+    expect(moderate(article({ description }), MEDIAN)).toEqual({
+      outcome: ModerationOutcome.REJETE,
+      reasons: ['DESCRIPTION_TROP_COURTE', REASON],
+    });
+  });
+
+  it('est le seul motif si l’annonce est conforme par ailleurs', () => {
+    const description = `${'x'.repeat(50)} Appelez le 06 12 34 56 78`;
+    expect(moderate(article({ description }), MEDIAN).reasons).toEqual([REASON]);
+  });
+
+  it('contrôle aussi le titre', () => {
+    expect(moderate(article({ title: 'Affiche 0612345678' }), MEDIAN).reasons).toEqual([REASON]);
+  });
+});

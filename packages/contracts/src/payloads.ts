@@ -16,11 +16,12 @@ export interface ArticleSubmittedPayload {
   price: Money;
 }
 
-/** Motifs de rejet des contrôles automatiques (US-07). */
+/** Motifs de rejet des contrôles automatiques (US-07, US-08). */
 export const RejectionReasons = {
   DESCRIPTION_TROP_COURTE: 'DESCRIPTION_TROP_COURTE',
   PHOTO_MANQUANTE: 'PHOTO_MANQUANTE',
   PRIX_INVALIDE: 'PRIX_INVALIDE',
+  COORDONNEES_PERSONNELLES: 'COORDONNEES_PERSONNELLES',
 } as const;
 
 export type RejectionReason = (typeof RejectionReasons)[keyof typeof RejectionReasons];

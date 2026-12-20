@@ -130,4 +130,18 @@ describe('Parcours complet : soumission, modération, publication', () => {
     expect(article.rejectionReasons).toEqual(['DESCRIPTION_TROP_COURTE']);
     await http().get(`/articles/${id}`).expect(404);
   });
+
+  it.each([
+    'Contactez-moi : jean.dupont@gmail.com',
+    'Appelez le 06 12 34 56 78',
+    'Tel +33612345678 pour négocier',
+  ])('US-08 Détection de coordonnées : %s', async (description) => {
+    // Quand un article est soumis avec la description "<texte>"
+    const id = await submit({ description });
+
+    // Alors il passe au statut "REJETÉ" avec le motif "COORDONNEES_PERSONNELLES"
+    const article = await reaches(id, 'REJETE');
+    expect(article.rejectionReasons).toContain('COORDONNEES_PERSONNELLES');
+    await http().get(`/articles/${id}`).expect(404);
+  });
 });

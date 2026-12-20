@@ -92,13 +92,14 @@ catalog-service publie ses événements par une outbox transactionnelle ([ADR 00
 
 Une file n'existe qu'après le premier démarrage de son service : un événement publié avant n'est pas conservé pour lui. Au tout premier déploiement, démarrer moderation-service avant d'ouvrir la soumission d'articles.
 
-### Modération automatique (US-07)
+### Modération automatique (US-07, US-08)
 
 | Contrôle                                                    | Résultat si non respecté                                    |
 | ----------------------------------------------------------- | ----------------------------------------------------------- |
 | Description d'au moins 50 caractères                        | `article.rejected`, motif `DESCRIPTION_TROP_COURTE`         |
 | Au moins une photo                                          | `article.rejected`, motif `PHOTO_MANQUANTE`                 |
 | Prix strictement positif                                    | `article.rejected`, motif `PRIX_INVALIDE`                   |
+| Ni email ni téléphone français (titre, description)         | `article.rejected`, motif `COORDONNEES_PERSONNELLES`        |
 | Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
 
 Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; tant que la catégorie n'en a aucun, le contrôle du prix ne s'applique pas.

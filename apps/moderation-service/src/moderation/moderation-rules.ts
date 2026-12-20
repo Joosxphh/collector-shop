@@ -5,6 +5,7 @@ import {
   type RejectionReason,
   RejectionReasons,
 } from '@collector/contracts';
+import { containsPersonalContact } from './personal-contact';
 
 export const MIN_DESCRIPTION_LENGTH = 50;
 /** Un prix atteignant ce multiple de la médiane de la catégorie est jugé anormal. */
@@ -32,6 +33,10 @@ const REJECTION_RULES: ReadonlyArray<[RejectionReason, Rule]> = [
   ],
   [RejectionReasons.PHOTO_MANQUANTE, ({ photoUrls }) => photoUrls.length === 0],
   [RejectionReasons.PRIX_INVALIDE, ({ price }) => price.amountInCents <= 0],
+  [
+    RejectionReasons.COORDONNEES_PERSONNELLES,
+    ({ title, description }) => [title, description].some(containsPersonalContact),
+  ],
 ];
 
 /** Sans prix connu dans la catégorie (médiane null), aucun prix n'est jugé anormal. */
@@ -40,7 +45,7 @@ export function isAbnormalPrice(priceCents: number, medianCents: number | null):
 }
 
 /**
- * Contrôle automatique d'un article (US-07). Tous les motifs de rejet sont relevés, pour que
+ * Contrôle automatique d'un article (US-07, US-08). Tous les motifs de rejet sont relevés, pour que
  * le vendeur corrige son annonce en une fois. Un rejet l'emporte sur la mise en revue : seul
  * un article conforme par ailleurs mérite l'attention d'un modérateur.
  */
