@@ -3,7 +3,13 @@
   "displayName": "Collector.shop",
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": false,
+  "passwordPolicy": "length(12) and maxLength(128) and lowerCase(1) and upperCase(1) and digits(1) and specialChars(1) and notUsername() and notEmail()",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
@@ -11,6 +17,11 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
+  "defaultRole": {
+    "name": "default-roles-collector",
+    "description": "Rôles de tout nouveau compte (US-01)",
+    "composite": true
+  },
   "roles": {
     "realm": [
       {
@@ -24,6 +35,17 @@
       {
         "name": "admin",
         "description": "Administration et modération de la plateforme"
+      },
+      {
+        "name": "default-roles-collector",
+        "description": "Rôles de tout nouveau compte (US-01)",
+        "composite": true,
+        "composites": {
+          "realm": ["acheteur"],
+          "client": {
+            "account": ["view-profile", "manage-account"]
+          }
+        }
       }
     ]
   },
@@ -31,7 +53,7 @@
     {
       "clientId": "web",
       "name": "Application web Collector.shop",
-      "description": "Client public (navigateur) : Authorization Code + PKCE S256.",
+      "description": "Client public du serveur web : Authorization Code + PKCE S256.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -40,13 +62,13 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
-      "rootUrl": "http://localhost:3000",
+      "rootUrl": "${WEB_URL:http://localhost:3000}",
       "baseUrl": "/",
-      "redirectUris": ["http://localhost:3000/*"],
-      "webOrigins": ["http://localhost:3000"],
+      "redirectUris": ["${WEB_URL:http://localhost:3000}/*"],
+      "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*"
+        "post.logout.redirect.uris": "${WEB_URL:http://localhost:3000}/*"
       },
       "protocolMappers": [
         {
@@ -98,7 +120,13 @@
       "firstName": "Alice",
       "lastName": "Acheteuse",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "acheteur", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"uWnaI+0BcB5S2B0J71ojVP9BlaXODL2lLVVHsTSX5gc=\",\"salt\":\"MdSWk3je0guqDnqNGouDdQ==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
       "realmRoles": ["default-roles-collector", "acheteur"]
     },
     {
@@ -108,7 +136,13 @@
       "firstName": "Victor",
       "lastName": "Vendeur",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "vendeur", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"jQV8xOpSGmle0bamQ85r1sc3v35iqKpoLkH3o093Uq4=\",\"salt\":\"i1a4MnDpuGUBvoAlLi9NAw==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
       "realmRoles": ["default-roles-collector", "acheteur", "vendeur"]
     },
     {
@@ -118,8 +152,14 @@
       "firstName": "Ada",
       "lastName": "Admin",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
-      "realmRoles": ["default-roles-collector", "admin"]
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"YYydWmEEPcYbpgNu8NRllhA7wD+yjINUcjtatczJkCI=\",\"salt\":\"hmq86zpYvJcPtJKXHN6b2g==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "realmRoles": ["admin"]
     }
   ]
 }
