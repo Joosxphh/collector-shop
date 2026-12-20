@@ -104,6 +104,7 @@ to_cluster() { printf '%s' "$1" | sed -E 's/@(localhost|127\.0\.0\.1):/@host.k3d
 DATABASE_URL="$(to_cluster "$(env_value CATALOG_DATABASE_URL)")"
 AMQP_URL="$(to_cluster "$(env_value RABBITMQ_URL)")"
 AMQP_EXCHANGE="$(env_value RABBITMQ_EXCHANGE)"
+KEYCLOAK_SECRET="$(env_value KEYCLOAK_CATALOG_CLIENT_SECRET)"
 if [[ -z "${DATABASE_URL}" || -z "${AMQP_URL}" ]]; then
   echo "CATALOG_DATABASE_URL et RABBITMQ_URL doivent être définies dans ${ENV_FILE}" >&2
   exit 1
@@ -115,6 +116,10 @@ SECRET_ENV="${CHART_DIR}/catalog-service.env"
   umask 077
   printf 'CATALOG_DATABASE_URL=%s\nRABBITMQ_URL=%s\nRABBITMQ_EXCHANGE=%s\n' \
     "${DATABASE_URL}" "${AMQP_URL}" "${AMQP_EXCHANGE:-collector.events}" >"${SECRET_ENV}"
+  # Client de service Keycloak (US-02) ; sans lui, POST /sellers/me répond 503.
+  if [[ -n "${KEYCLOAK_SECRET}" ]]; then
+    printf 'KEYCLOAK_CATALOG_CLIENT_SECRET=%s\n' "${KEYCLOAK_SECRET}" >>"${SECRET_ENV}"
+  fi
 )
 kubectl apply -f "${SCRIPT_DIR}/namespace.yaml"
 kubectl -n collector create secret generic catalog-service --from-env-file="${SECRET_ENV}" \

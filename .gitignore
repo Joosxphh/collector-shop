@@ -159,3 +159,7 @@ vite.config.ts.timestamp-*
 # Collector.shop
 next-env.d.ts
 .idea/
+# Tests de bout en bout du front
+apps/web/e2e/.category.json
+apps/web/test-results/
+apps/web/playwright-report/

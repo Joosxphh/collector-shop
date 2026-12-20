@@ -7,6 +7,7 @@ import { Article } from './article.entity';
 import { ArticlesController } from './articles.controller';
 import { ArticlesService } from './articles.service';
 import { PriceHistory } from './price-history.entity';
+import { SellerArticlesController } from './seller-articles.controller';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { PriceHistory } from './price-history.entity';
     CategoriesModule,
     OutboxModule,
   ],
-  controllers: [ArticlesController],
+  controllers: [ArticlesController, SellerArticlesController],
   providers: [ArticlesService],
 })
 export class ArticlesModule {}

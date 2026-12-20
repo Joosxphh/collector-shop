@@ -43,7 +43,11 @@ describe('Migrations du schéma catalog', () => {
       }),
     );
 
-    await dataSource.undoLastMigration();
+    // Migrations annulées jusqu'à RejectionReasons comprise.
+    const toUndo = dataSource.migrations.length - 5;
+    for (let n = 0; n < toUndo; n++) {
+      await dataSource.undoLastMigration();
+    }
     expect(await dataSource.query('SELECT rejection_reason FROM catalog.articles')).toEqual([
       { rejection_reason: 'Photos floues' },
     ]);

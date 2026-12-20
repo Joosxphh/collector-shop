@@ -45,7 +45,19 @@ pnpm infra:up
 pnpm dev
 ```
 
-`pnpm infra:up` attend que PostgreSQL, RabbitMQ, Keycloak et Mailpit soient déclarés sains. Le premier démarrage de Keycloak peut prendre une minute.
+`pnpm infra:up` attend que PostgreSQL, RabbitMQ, Keycloak, Mailpit et la gateway soient déclarés sains. Le premier démarrage de Keycloak peut prendre une minute.
+
+### Application web
+
+L'application web (Next.js, en français) est un client OIDC public de Keycloak (Authorization Code avec PKCE S256). Ses jetons restent côté serveur, chiffrés dans des cookies httpOnly ; elle appelle les API par la gateway locale avec le jeton de l'utilisateur ([ADR 0015](docs/adr/0015-session-web-et-role-vendeur.md)). En développement, `next dev` lit le `.env` de la racine.
+
+- **Inscription** : bouton « Créer un compte » (formulaire Keycloak) ; tout nouveau compte reçoit le rôle `acheteur` (US-01).
+- **Devenir vendeur** : espace vendeur, acceptation de la charte ; catalog-service attribue le rôle `vendeur` dans Keycloak (US-02).
+- Comptes de test du realm : `acheteur`, `vendeur`, `admin` (mot de passe identique à l'identifiant).
+
+Le realm n'est importé que s'il n'existe pas encore. Après une mise à jour de `infra/keycloak/realm-collector.json` (ce lot : inscription, rôle par défaut, client de service `catalog-service`), il faut le réimporter : `docker compose down -v` puis `pnpm infra:up` efface **toutes** les données locales (comptes, boutiques, articles), ou bien supprimer seulement le realm `collector` dans la console d'administration puis redémarrer Keycloak (`docker compose restart keycloak`) ; les comptes recréés ont alors de nouveaux identifiants.
+
+Tests de bout en bout (Playwright, Chrome) : `apps/web/e2e/stack.sh up`, `pnpm build`, `pnpm --filter @collector/web test:e2e`, puis `apps/web/e2e/stack.sh down`. La pile e2e est un projet docker compose distinct (`collector-e2e`, autres ports) : elle ne touche pas aux données de développement.
 
 ## Ports
 
@@ -59,6 +71,7 @@ pnpm dev
 | RabbitMQ (AMQP)      | 127.0.0.1:5673               | `collector` / `collector`     |
 | RabbitMQ (console)   | http://localhost:15673       | `collector` / `collector`     |
 | Keycloak             | http://localhost:8180        | `admin` / `admin`             |
+| Gateway (Envoy)      | http://localhost:8088/api    |                               |
 | Mailpit (SMTP)       | 127.0.0.1:1026               |                               |
 | Mailpit (interface)  | http://localhost:8026        |                               |
 
@@ -76,6 +89,7 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 | `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)     |
 | `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                |
 | `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                |
+| `pnpm --filter @collector/web test:e2e`   | Parcours de bout en bout de l'application web (voir ci-dessus)              |
 | `pnpm lint`                               | Analyse ESLint de tout le dépôt                                             |
 | `pnpm format`                             | Formate le code avec Prettier                                               |
 | `pnpm typecheck`                          | Vérifie les types de tous les paquets                                       |
