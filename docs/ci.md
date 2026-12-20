@@ -96,7 +96,7 @@ flowchart LR
 
 ### Sécurité
 
-- **Gitleaks** s'exécute dans son image officielle, figée par digest, sur l'historique complet (`fetch-depth: 0`). Les secrets éventuels sont masqués dans les journaux (`--redact`).
+- **Gitleaks** s'exécute dans son image officielle, figée par digest, sur l'historique complet (`fetch-depth: 0`). Les secrets éventuels sont masqués dans les journaux (`--redact`). Les exceptions, précises et justifiées, sont dans [`.gitleaks.toml`](../.gitleaks.toml) (règles par défaut étendues) : par exemple l'identifiant public du rôle `vendeur`, un UUID que la règle `generic-api-key` prenait pour une clé.
 - **pnpm audit** n'échoue que sur une vulnérabilité de niveau `critical` ; les niveaux inférieurs sont affichés dans le journal.
 - **Trivy** (v0.77.0) analyse le dépôt, puis les images `catalog-service`, `moderation-service`, `notification-service` et `web` construites dans le job, et échoue sur toute vulnérabilité `CRITICAL`, corrigée ou non.
 - Les quatre contrôles s'exécutent même si l'un d'eux échoue (`if: !cancelled()`), pour avoir tous les résultats en une exécution.
