@@ -15,7 +15,8 @@ collector-shop/
 │   ├── notification-service/   # Service notifications (NestJS, port 3003)
 │   └── web/                    # Application web (Next.js App Router, port 3000)
 ├── packages/
-│   └── contracts/              # Constantes et types des événements RabbitMQ
+│   ├── contracts/              # Constantes et types des événements RabbitMQ
+│   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 ├── infra/
 │   └── docker/postgres/        # Script d'initialisation PostgreSQL
 ├── docs/
@@ -79,13 +80,28 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 ## Événements
 
-Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
+Les services communiquent via l'exchange topic `collector.events`. La clé de routage est le type d'événement : `article.submitted`, `article.approved`, `article.rejected`, `article.review_required`, `article.published`, `article.price_changed`, `fraud.alert`. L'enveloppe commune et les types de payload sont définis dans `packages/contracts`.
 
-catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les décisions de modération (`article.approved`, `article.rejected`) depuis la file quorum durable `catalog.moderation-results`, avec acquittement manuel :
+La connexion RabbitMQ, l'outbox et la stratégie de consommation sont communes aux services (`packages/messaging`, [ADR 0013](docs/adr/0013-paquet-messagerie-partage.md)).
 
-- un message invalide, visant un article inconnu ou contraire à une décision déjà appliquée part aussitôt dans `catalog.moderation-results.dlq` ;
+catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles`. Dans les deux cas, l'acquittement est manuel :
+
+- un message impossible à traiter (invalide, ou pour le catalogue visant un article inconnu ou contraire à une décision déjà appliquée) part aussitôt dans la file de lettres mortes, `<file>.dlq` ;
 - un échec passager est retenté 5 fois, une seconde d'écart par défaut (`CONSUMER_RETRY_DELAY_MS`), avant la file de lettres mortes ;
 - un message en double est acquitté sans effet.
+
+Une file n'existe qu'après le premier démarrage de son service : un événement publié avant n'est pas conservé pour lui. Au tout premier déploiement, démarrer moderation-service avant d'ouvrir la soumission d'articles.
+
+### Modération automatique (US-07)
+
+| Contrôle                                                    | Résultat si non respecté                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| Description d'au moins 50 caractères                        | `article.rejected`, motif `DESCRIPTION_TROP_COURTE`         |
+| Au moins une photo                                          | `article.rejected`, motif `PHOTO_MANQUANTE`                 |
+| Prix strictement positif                                    | `article.rejected`, motif `PRIX_INVALIDE`                   |
+| Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
+
+Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; tant que la catégorie n'en a aucun, le contrôle du prix ne s'applique pas.
 
 ## Flux Git
 

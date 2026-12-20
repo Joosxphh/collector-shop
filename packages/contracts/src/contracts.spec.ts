@@ -13,12 +13,13 @@ describe('contrats des événements', () => {
     expect(EVENTS_EXCHANGE_TYPE).toBe('topic');
   });
 
-  it('expose les six types attendus, uniques et utilisables comme clés de routage', () => {
+  it('expose les sept types attendus, uniques et utilisables comme clés de routage', () => {
     expect([...ALL_EVENT_TYPES].sort()).toEqual([
       'article.approved',
       'article.price_changed',
       'article.published',
       'article.rejected',
+      'article.review_required',
       'article.submitted',
       'fraud.alert',
     ]);
@@ -34,7 +35,7 @@ describe('contrats des événements', () => {
     const event = createEvent(
       EventTypes.ARTICLE_REJECTED,
       'moderation-service',
-      { articleId: 'a-1', moderatorId: 'm-1', reason: 'Photos floues' },
+      { articleId: 'a-1', moderatorId: 'm-1', reasons: ['PHOTO_MANQUANTE'] },
       { correlationId: 'corr-1', occurredAt },
     );
 
@@ -45,7 +46,7 @@ describe('contrats des événements', () => {
       occurredAt: '2026-01-15T10:00:00.000Z',
       source: 'moderation-service',
       correlationId: 'corr-1',
-      payload: { articleId: 'a-1', moderatorId: 'm-1', reason: 'Photos floues' },
+      payload: { articleId: 'a-1', moderatorId: 'm-1', reasons: ['PHOTO_MANQUANTE'] },
     });
   });
 

@@ -1,0 +1,69 @@
+{
+  "name": "@collector/messaging",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Messagerie des services de Collector.shop : connexion RabbitMQ, outbox et consommateurs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "pnpm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:cov": "jest --coverage"
+  },
+  "dependencies": {
+    "@collector/contracts": "workspace:*",
+    "amqplib": "^2.4.4"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.4"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@types/amqplib": "^2.2.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "jest": "^30.5.2",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "ts-jest": "^29.4.15",
+    "typeorm": "^1.1.4",
+    "typescript": "~5.9.3"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "roots": [
+      "<rootDir>/src"
+    ],
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "testEnvironment": "node",
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/index.ts"
+    ],
+    "coverageDirectory": "coverage",
+    "coverageReporters": [
+      "text-summary",
+      [
+        "lcov",
+        {
+          "projectRoot": "../.."
+        }
+      ]
+    ]
+  }
+}

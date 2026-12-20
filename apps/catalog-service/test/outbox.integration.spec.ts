@@ -1,7 +1,7 @@
+import { OutboxEvent } from '@collector/messaging';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { OutboxEvent } from '../src/outbox/outbox-event.entity';
 import type { Category } from '../src/categories/category.entity';
 import type { Shop } from '../src/shops/shop.entity';
 import { type CatalogDatabase, startCatalogDatabase } from './support/catalog-database';

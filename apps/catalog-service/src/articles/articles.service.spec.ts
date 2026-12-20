@@ -1,8 +1,7 @@
+import { OutboxEvent, type OutboxRelay } from '@collector/messaging';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import type { CategoriesService } from '../categories/categories.service';
-import { OutboxEvent } from '../outbox/outbox-event.entity';
-import type { OutboxRelay } from '../outbox/outbox-relay.service';
 import { Shop } from '../shops/shop.entity';
 import type { ShopsService } from '../shops/shops.service';
 import { ArticleStatus } from './article-status';
@@ -157,6 +156,9 @@ describe('ArticlesService', () => {
             articleId: result.id,
             sellerId: 'vendeur-1',
             title: 'Poster dédicacé',
+            description: dto.description,
+            categoryId: dto.categoryId,
+            photoUrls: dto.photoUrls,
             price: { amountInCents: 12000, currency: 'EUR' },
           },
         }),

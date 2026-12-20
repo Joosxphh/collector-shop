@@ -98,6 +98,28 @@ export class EventBus {
     return this.withChannel(async (channel) => (await channel.checkQueue(queue)).messageCount);
   }
 
+  /**
+   * Attend qu'un service consomme une file. Avant cela, la file n'est pas forcément liée à
+   * l'exchange et un événement publié serait perdu.
+   */
+  async waitForConsumer(queue: string, timeoutMs = 20_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      // checkQueue échoue (et ferme le canal) tant que la file n'existe pas.
+      const consumers = await this.withChannel(async (channel) => {
+        channel.on('error', () => undefined);
+        return (await channel.checkQueue(queue)).consumerCount;
+      }).catch(() => 0);
+      if (consumers > 0) {
+        return;
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`Aucun consommateur sur ${queue} en ${timeoutMs} ms`);
+      }
+      await sleep(100);
+    }
+  }
+
   /** Attend qu'un événement satisfaisant le prédicat soit observé. */
   async waitFor(
     type: string,

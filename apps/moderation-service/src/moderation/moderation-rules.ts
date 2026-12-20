@@ -1,0 +1,58 @@
+import {
+  type ArticleSubmittedPayload,
+  type FraudReason,
+  FraudReasons,
+  type RejectionReason,
+  RejectionReasons,
+} from '@collector/contracts';
+
+export const MIN_DESCRIPTION_LENGTH = 50;
+/** Un prix atteignant ce multiple de la médiane de la catégorie est jugé anormal. */
+export const ABNORMAL_PRICE_FACTOR = 3;
+
+export enum ModerationOutcome {
+  APPROUVE = 'APPROUVE',
+  REJETE = 'REJETE',
+  EN_REVUE = 'EN_REVUE',
+}
+
+export type Verdict =
+  | { outcome: ModerationOutcome.APPROUVE; reasons: [] }
+  | { outcome: ModerationOutcome.REJETE; reasons: RejectionReason[] }
+  | { outcome: ModerationOutcome.EN_REVUE; reasons: FraudReason[] };
+
+type Rule = (article: ArticleSubmittedPayload) => boolean;
+
+/** Règles de rejet : chaque motif s'applique quand sa règle renvoie vrai. */
+const REJECTION_RULES: ReadonlyArray<[RejectionReason, Rule]> = [
+  [
+    RejectionReasons.DESCRIPTION_TROP_COURTE,
+    // Longueur en caractères (un emoji compte pour un), sans les espaces autour.
+    ({ description }) => Array.from(description.trim()).length < MIN_DESCRIPTION_LENGTH,
+  ],
+  [RejectionReasons.PHOTO_MANQUANTE, ({ photoUrls }) => photoUrls.length === 0],
+  [RejectionReasons.PRIX_INVALIDE, ({ price }) => price.amountInCents <= 0],
+];
+
+/** Sans prix connu dans la catégorie (médiane null), aucun prix n'est jugé anormal. */
+export function isAbnormalPrice(priceCents: number, medianCents: number | null): boolean {
+  return medianCents !== null && priceCents >= ABNORMAL_PRICE_FACTOR * medianCents;
+}
+
+/**
+ * Contrôle automatique d'un article (US-07). Tous les motifs de rejet sont relevés, pour que
+ * le vendeur corrige son annonce en une fois. Un rejet l'emporte sur la mise en revue : seul
+ * un article conforme par ailleurs mérite l'attention d'un modérateur.
+ */
+export function moderate(article: ArticleSubmittedPayload, medianCents: number | null): Verdict {
+  const reasons = REJECTION_RULES.filter(([, applies]) => applies(article)).map(
+    ([reason]) => reason,
+  );
+  if (reasons.length > 0) {
+    return { outcome: ModerationOutcome.REJETE, reasons };
+  }
+  if (isAbnormalPrice(article.price.amountInCents, medianCents)) {
+    return { outcome: ModerationOutcome.EN_REVUE, reasons: [FraudReasons.PRIX_ANORMAL] };
+  }
+  return { outcome: ModerationOutcome.APPROUVE, reasons: [] };
+}

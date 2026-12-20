@@ -1,22 +1,21 @@
 import { createEvent, EventTypes } from '@collector/contracts';
+import { enqueueEvent, OutboxRelay, UnprocessableMessageError } from '@collector/messaging';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Article } from '../articles/article.entity';
-import { enqueueEvent } from '../outbox/outbox';
-import { OutboxRelay } from '../outbox/outbox-relay.service';
 import { SERVICE_NAME } from '../service.constants';
 import {
   decideTransition,
   type ModerationResult,
   targetStatus,
   type TransitionDecision,
-  UnprocessableMessageError,
 } from './moderation-result';
 
 export type ModerationOutcome = Exclude<TransitionDecision, 'conflict'>;
 
 /**
- * Applique une décision de modération (COL-15) : l'article passe en PUBLIE ou REJETE.
+ * Applique un résultat de modération (COL-15) : l'article passe en PUBLIE ou REJETE, ou
+ * EN_REVUE s'il doit être examiné par un modérateur.
  *
  * - L'article est verrouillé (SELECT ... FOR UPDATE) : deux livraisons simultanées du même
  *   message sont traitées l'une après l'autre, la seconde est reconnue comme doublon.
@@ -33,7 +32,7 @@ export class ModerationResultsService {
   ) {}
 
   async apply(event: ModerationResult): Promise<ModerationOutcome> {
-    const { articleId, moderatorId } = event.payload;
+    const { articleId } = event.payload;
 
     const outcome = await this.dataSource.transaction(async (manager) => {
       const article = await manager.findOne(Article, {
@@ -55,13 +54,15 @@ export class ModerationResultsService {
 
       const now = new Date();
       article.status = targetStatus(event.type);
-      article.moderatedAt = now;
-      article.moderatorId = moderatorId;
+      // Une mise en revue n'est pas une décision : ni date ni modérateur.
+      if (event.type !== EventTypes.ARTICLE_REVIEW_REQUIRED) {
+        article.moderatedAt = now;
+        article.moderatorId = event.payload.moderatorId;
+      }
       if (event.type === EventTypes.ARTICLE_APPROVED) {
         article.publishedAt = now;
-        article.rejectionReason = null;
-      } else {
-        article.rejectionReason = event.payload.reason;
+      } else if (event.type === EventTypes.ARTICLE_REJECTED) {
+        article.rejectionReasons = event.payload.reasons;
       }
       await manager.save(article);
 

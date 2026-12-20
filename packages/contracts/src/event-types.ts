@@ -6,6 +6,7 @@ export const EventTypes = {
   ARTICLE_SUBMITTED: 'article.submitted',
   ARTICLE_APPROVED: 'article.approved',
   ARTICLE_REJECTED: 'article.rejected',
+  ARTICLE_REVIEW_REQUIRED: 'article.review_required',
   ARTICLE_PUBLISHED: 'article.published',
   ARTICLE_PRICE_CHANGED: 'article.price_changed',
   FRAUD_ALERT: 'fraud.alert',

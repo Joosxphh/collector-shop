@@ -1,11 +1,10 @@
 import { createEvent, EventTypes } from '@collector/contracts';
+import { enqueueEvent, OutboxRelay } from '@collector/messaging';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/gateway-identity';
 import { CategoriesService } from '../categories/categories.service';
-import { enqueueEvent } from '../outbox/outbox';
-import { OutboxRelay } from '../outbox/outbox-relay.service';
 import { SERVICE_NAME } from '../service.constants';
 import { ShopsService } from '../shops/shops.service';
 import { ArticleStatus } from './article-status';
@@ -103,6 +102,9 @@ export class ArticlesService {
           articleId: saved.id,
           sellerId: saved.sellerId,
           title: saved.title,
+          description: saved.description,
+          categoryId: saved.categoryId,
+          photoUrls: saved.photoUrls,
           price: { amountInCents: saved.priceCents, currency: 'EUR' },
         }),
       );
