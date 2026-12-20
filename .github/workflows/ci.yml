@@ -162,6 +162,20 @@ jobs:
           severity: CRITICAL
           exit-code: '1'
 
+      - name: Construction de l'image moderation-service
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/moderation-service/Dockerfile -t collector/moderation-service:ci .
+
+      - name: Trivy, image moderation-service (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/moderation-service:ci
+          severity: CRITICAL
+          exit-code: '1'
+
   build:
     name: Build
     needs: quality

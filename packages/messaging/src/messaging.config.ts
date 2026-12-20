@@ -15,7 +15,8 @@ export interface MessagingConfig {
   consumerRetryDelayMs: number;
 }
 
-function positiveInt(value: string | undefined, fallback: number, name: string): number {
+/** Entier strictement positif lu dans l'environnement, ou valeur par défaut. */
+export function positiveInt(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined || value === '') {
     return fallback;
   }

@@ -1,7 +1,12 @@
-import { EVENTS_EXCHANGE_TYPE, type CollectorEvent } from '@collector/contracts';
+import {
+  type CollectorEvent,
+  EVENTS_EXCHANGE_TYPE,
+  PREDECLARED_QUEUES,
+} from '@collector/contracts';
 import type { ChannelModel, ConfirmChannel } from 'amqplib';
 import type { AmqpConnection } from './amqp-connection';
 import type { EventPublisher } from './event-publisher';
+import { declareQueue } from './topology';
 
 /** Délai maximal d'attente de la confirmation du broker. */
 const CONFIRM_TIMEOUT_MS = 10_000;
@@ -13,6 +18,8 @@ const CONFIRM_TIMEOUT_MS = 10_000;
  * - Exchange durable, messages persistants (survivent à un redémarrage du broker).
  * - Canal en mode confirmation (publisher confirms) : publish() ne rend la main qu'une fois
  *   le message pris en charge par le broker, et lève une erreur sinon.
+ * - Files de PREDECLARED_QUEUES déclarées avant le premier envoi : un événement n'est pas perdu
+ *   si son consommateur n'a encore jamais démarré.
  * - messageId = eventId : un consommateur peut écarter un doublon (livraison au moins une fois).
  */
 export class RabbitMqEventPublisher implements EventPublisher {
@@ -58,6 +65,9 @@ export class RabbitMqEventPublisher implements EventPublisher {
       }
     });
     await channel.assertExchange(this.exchange, EVENTS_EXCHANGE_TYPE, { durable: true });
+    for (const queue of PREDECLARED_QUEUES) {
+      await declareQueue(channel, this.exchange, queue);
+    }
     return channel;
   }
 

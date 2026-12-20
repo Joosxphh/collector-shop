@@ -11,14 +11,22 @@
     "test": "jest",
     "test:unit": "jest --roots='<rootDir>/src'",
     "test:integration": "jest --roots='<rootDir>/test'",
-    "test:cov": "jest --coverage"
+    "test:cov": "jest --coverage",
+    "migration:run": "typeorm migration:run -d dist/database/data-source.js",
+    "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
+    "migration:generate": "typeorm migration:generate -d dist/database/data-source.js"
   },
   "dependencies": {
+    "@collector/contracts": "workspace:*",
+    "@collector/messaging": "workspace:*",
     "@nestjs/common": "^11.2.12",
     "@nestjs/core": "^11.2.12",
     "@nestjs/platform-express": "^11.2.12",
+    "@nestjs/typeorm": "^11.0.3",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.24",
@@ -49,7 +57,8 @@
     },
     "collectCoverageFrom": [
       "src/**/*.ts",
-      "!src/main.ts"
+      "!src/main.ts",
+      "!src/database/data-source.ts"
     ],
     "coverageDirectory": "coverage",
     "testEnvironment": "node",
@@ -61,6 +70,7 @@
           "projectRoot": "../.."
         }
       ]
-    ]
+    ],
+    "testTimeout": 30000
   }
 }

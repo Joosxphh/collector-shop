@@ -10,18 +10,50 @@ export interface ArticleSubmittedPayload {
   articleId: string;
   sellerId: string;
   title: string;
+  description: string;
+  categoryId: string;
+  photoUrls: string[];
   price: Money;
 }
 
+/** Motifs de rejet des contrôles automatiques (US-07, US-08). */
+export const RejectionReasons = {
+  DESCRIPTION_TROP_COURTE: 'DESCRIPTION_TROP_COURTE',
+  PHOTO_MANQUANTE: 'PHOTO_MANQUANTE',
+  PRIX_INVALIDE: 'PRIX_INVALIDE',
+  COORDONNEES_PERSONNELLES: 'COORDONNEES_PERSONNELLES',
+} as const;
+
+export type RejectionReason = (typeof RejectionReasons)[keyof typeof RejectionReasons];
+
+/** Motifs d'alerte de fraude, qui envoient l'article en revue manuelle (US-07). */
+export const FraudReasons = {
+  PRIX_ANORMAL: 'PRIX_ANORMAL',
+} as const;
+
+export type FraudReason = (typeof FraudReasons)[keyof typeof FraudReasons];
+
 export interface ArticleApprovedPayload {
   articleId: string;
+  /** Modérateur, ou identifiant du contrôle automatique. */
   moderatorId: string;
 }
 
 export interface ArticleRejectedPayload {
   articleId: string;
   moderatorId: string;
-  reason: string;
+  /**
+   * Tous les motifs du rejet (au moins un) : RejectionReasons pour les contrôles
+   * automatiques. Type ouvert : un consommateur doit accepter un motif qu'il ne connaît pas.
+   */
+  reasons: string[];
+}
+
+/** Article à examiner par un modérateur : aucune décision n'est encore prise. */
+export interface ArticleReviewRequiredPayload {
+  articleId: string;
+  /** Raisons de la mise en revue (au moins une), par exemple PRIX_ANORMAL. */
+  reasons: string[];
 }
 
 export interface ArticlePublishedPayload {
@@ -50,6 +82,7 @@ export interface EventPayloadMap {
   [EventTypes.ARTICLE_SUBMITTED]: ArticleSubmittedPayload;
   [EventTypes.ARTICLE_APPROVED]: ArticleApprovedPayload;
   [EventTypes.ARTICLE_REJECTED]: ArticleRejectedPayload;
+  [EventTypes.ARTICLE_REVIEW_REQUIRED]: ArticleReviewRequiredPayload;
   [EventTypes.ARTICLE_PUBLISHED]: ArticlePublishedPayload;
   [EventTypes.ARTICLE_PRICE_CHANGED]: ArticlePriceChangedPayload;
   [EventTypes.FRAUD_ALERT]: FraudAlertPayload;

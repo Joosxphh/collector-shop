@@ -1,7 +1,7 @@
+import { OutboxEvent } from '@collector/messaging';
 import { Article } from '../articles/article.entity';
 import { PriceHistory } from '../articles/price-history.entity';
 import { Category } from '../categories/category.entity';
-import { OutboxEvent } from '../outbox/outbox-event.entity';
 import { Shop } from '../shops/shop.entity';
 
 /** Entités TypeORM du catalog-service (liste explicite, sans motif de fichiers). */

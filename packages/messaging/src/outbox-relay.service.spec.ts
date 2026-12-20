@@ -1,9 +1,9 @@
 import { createEvent, EventTypes } from '@collector/contracts';
 import { Logger } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
-import type { EventPublisher } from '../messaging/event-publisher';
-import { readMessagingConfig } from '../messaging/messaging.config';
-import type { MessagingService } from '../messaging/messaging.service';
+import type { EventPublisher } from './event-publisher';
+import { readMessagingConfig } from './messaging.config';
+import type { MessagingService } from './messaging.service';
 import { OutboxEvent } from './outbox-event.entity';
 import { OutboxRelay } from './outbox-relay.service';
 
@@ -12,6 +12,9 @@ const pendingEvent = (n: number): OutboxEvent => {
     articleId: `a${n}`,
     sellerId: 'vendeur-1',
     title: `Article ${n}`,
+    description: 'Description',
+    categoryId: 'c1',
+    photoUrls: [],
     price: { amountInCents: 1000, currency: 'EUR' },
   });
   return Object.assign(new OutboxEvent(), {

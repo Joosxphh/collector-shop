@@ -1,10 +1,8 @@
 import { createEvent, EventTypes } from '@collector/contracts';
+import { OutboxEvent, type OutboxRelay, UnprocessableMessageError } from '@collector/messaging';
 import type { DataSource, EntityManager } from 'typeorm';
 import { ArticleStatus } from '../articles/article-status';
 import { Article } from '../articles/article.entity';
-import { OutboxEvent } from '../outbox/outbox-event.entity';
-import type { OutboxRelay } from '../outbox/outbox-relay.service';
-import { UnprocessableMessageError } from './moderation-result';
 import { ModerationResultsService } from './moderation-results.service';
 
 const ARTICLE_ID = '0b9c4c1e-5c0e-4b8e-9d55-2f4ad5a1f001';
@@ -18,7 +16,11 @@ const approved = createEvent(
 const rejected = createEvent(EventTypes.ARTICLE_REJECTED, 'moderation-service', {
   articleId: ARTICLE_ID,
   moderatorId: 'mod-2',
-  reason: 'Photos floues',
+  reasons: ['PHOTO_MANQUANTE'],
+});
+const reviewRequired = createEvent(EventTypes.ARTICLE_REVIEW_REQUIRED, 'moderation-service', {
+  articleId: ARTICLE_ID,
+  reasons: ['PRIX_ANORMAL'],
 });
 
 describe('ModerationResultsService', () => {
@@ -35,7 +37,7 @@ describe('ModerationResultsService', () => {
       publishedAt: null,
       moderatedAt: null,
       moderatorId: null,
-      rejectionReason: null,
+      rejectionReasons: null,
     });
     manager = {
       findOne: jest.fn(async () => article),
@@ -67,7 +69,7 @@ describe('ModerationResultsService', () => {
         publishedAt: expect.any(Date),
         moderatedAt: expect.any(Date),
         moderatorId: 'mod-1',
-        rejectionReason: null,
+        rejectionReasons: null,
       }),
     );
     expect(manager.insert).toHaveBeenCalledTimes(1);
@@ -94,7 +96,7 @@ describe('ModerationResultsService', () => {
     expect(row.envelope.correlationId).toBe(approved.eventId);
   });
 
-  it('rejette un article avec son motif, sans événement', async () => {
+  it('rejette un article avec ses motifs, sans événement', async () => {
     expect(await service.apply(rejected)).toBe('apply');
 
     expect(manager.save).toHaveBeenCalledWith(
@@ -102,11 +104,26 @@ describe('ModerationResultsService', () => {
         status: ArticleStatus.REJETE,
         publishedAt: null,
         moderatorId: 'mod-2',
-        rejectionReason: 'Photos floues',
+        rejectionReasons: ['PHOTO_MANQUANTE'],
       }),
     );
     expect(manager.insert).not.toHaveBeenCalled();
     expect(relay.notify).not.toHaveBeenCalled();
+  });
+
+  it('met un article en revue, sans décision ni événement', async () => {
+    expect(await service.apply(reviewRequired)).toBe('apply');
+
+    expect(manager.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: ArticleStatus.EN_REVUE,
+        publishedAt: null,
+        moderatedAt: null,
+        moderatorId: null,
+        rejectionReasons: null,
+      }),
+    );
+    expect(manager.insert).not.toHaveBeenCalled();
   });
 
   it('ignore une décision déjà appliquée (doublon) : rien n’est modifié ni publié', async () => {

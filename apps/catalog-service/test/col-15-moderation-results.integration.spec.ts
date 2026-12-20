@@ -1,4 +1,5 @@
 import { type CollectorEvent, createEvent, EventTypes } from '@collector/contracts';
+import { CONSUMER_MAX_ATTEMPTS } from '@collector/messaging';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -7,7 +8,7 @@ import { Article } from '../src/articles/article.entity';
 import type { Category } from '../src/categories/category.entity';
 import {
   MODERATION_RESULTS_DLQ,
-  MODERATION_RESULTS_MAX_ATTEMPTS,
+  MODERATION_RESULTS_QUEUE,
 } from '../src/moderation/moderation-results.consumer';
 import { ModerationResultsService } from '../src/moderation/moderation-results.service';
 import type { Shop } from '../src/shops/shop.entity';
@@ -20,7 +21,7 @@ import { CONTAINER_TIMEOUT, createTestApp, resetCatalog } from './support/test-a
 
 const MODERATOR = 'moderateur-1';
 
-/** COL-15 : décisions de moderation-service (article.approved, article.rejected). */
+/** COL-15 : décisions de moderation-service (article.approved, article.rejected, article.review_required). */
 describe('Cycle de modération : décisions reçues par le catalogue', () => {
   let database: CatalogDatabase;
   let bus: EventBus;
@@ -32,6 +33,7 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
   beforeAll(async () => {
     [database, bus] = await Promise.all([startCatalogDatabase(), EventBus.start()]);
     app = await createTestApp({ databaseUrl: database.url, rabbitmqUrl: bus.url });
+    await bus.waitForConsumer(MODERATION_RESULTS_QUEUE);
     seed = new Seed(app);
   }, CONTAINER_TIMEOUT);
 
@@ -61,11 +63,11 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
       { articleId, moderatorId: MODERATOR },
       correlationId ? { correlationId } : {},
     );
-  const reject = (articleId: string, reason = 'Photos floues') =>
+  const reject = (articleId: string, reasons = ['PHOTO_MANQUANTE']) =>
     createEvent(EventTypes.ARTICLE_REJECTED, 'moderation-service', {
       articleId,
       moderatorId: MODERATOR,
-      reason,
+      reasons,
     });
 
   const statusOf = (id: string) => articles().findOneByOrFail({ id });
@@ -113,7 +115,7 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
       publishedAt: expect.any(Date),
       moderatedAt: expect.any(Date),
       moderatorId: MODERATOR,
-      rejectionReason: null,
+      rejectionReasons: null,
     });
     await http().get(`/articles/${body.id}`).expect(200);
 
@@ -130,10 +132,10 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
     });
   });
 
-  it('rejette un article : statut REJETE, motif conservé, rien n’est publié', async () => {
+  it('rejette un article : statut REJETE, motifs conservés, rien n’est publié', async () => {
     const article = await pending();
 
-    await bus.publish(reject(article.id, 'Contrefaçon probable'));
+    await bus.publish(reject(article.id, ['PRIX_INVALIDE', 'PHOTO_MANQUANTE']));
 
     const rejected = await eventually(
       () => statusOf(article.id),
@@ -142,10 +144,34 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
     expect(rejected).toMatchObject({
       publishedAt: null,
       moderatorId: MODERATOR,
-      rejectionReason: 'Contrefaçon probable',
+      rejectionReasons: ['PRIX_INVALIDE', 'PHOTO_MANQUANTE'],
     });
     await http().get(`/articles/${article.id}`).expect(404);
     expect(published(await bus.settle(), article.id)).toHaveLength(0);
+  });
+
+  it('met un article en revue (EN_REVUE), puis applique la décision du modérateur', async () => {
+    const article = await pending();
+
+    await bus.publish(
+      createEvent(EventTypes.ARTICLE_REVIEW_REQUIRED, 'moderation-service', {
+        articleId: article.id,
+        reasons: ['PRIX_ANORMAL'],
+      }),
+    );
+    const inReview = await eventually(
+      () => statusOf(article.id),
+      (a) => a.status === ArticleStatus.EN_REVUE,
+    );
+    expect(inReview).toMatchObject({ publishedAt: null, moderatedAt: null, moderatorId: null });
+    await http().get(`/articles/${article.id}`).expect(404);
+
+    await bus.publish(approve(article.id));
+    const approved = await eventually(
+      () => statusOf(article.id),
+      (a) => a.status === ArticleStatus.PUBLIE,
+    );
+    expect(approved.moderatorId).toBe(MODERATOR);
   });
 
   it('traite un message en double une seule fois : un seul article.published', async () => {
@@ -208,7 +234,7 @@ describe('Cycle de modération : décisions reçues par le catalogue', () => {
 
       const [dead] = await deadLetters(1);
       expect(eventIdOf(dead)).toBe(decision.eventId);
-      expect(apply).toHaveBeenCalledTimes(MODERATION_RESULTS_MAX_ATTEMPTS);
+      expect(apply).toHaveBeenCalledTimes(CONSUMER_MAX_ATTEMPTS);
       expect((await statusOf(article.id)).status).toBe(ArticleStatus.SOUMIS);
     },
     CONTAINER_TIMEOUT,

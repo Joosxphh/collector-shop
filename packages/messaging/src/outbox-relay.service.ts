@@ -5,8 +5,8 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { EventPublisher } from '../messaging/event-publisher';
-import { MessagingService } from '../messaging/messaging.service';
+import type { EventPublisher } from './event-publisher';
+import { MessagingService } from './messaging.service';
 import { OutboxEvent } from './outbox-event.entity';
 
 export interface RelayResult {

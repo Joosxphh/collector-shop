@@ -90,6 +90,9 @@ describe('US-06 : Soumettre un article', () => {
         articleId: body.id,
         sellerId: SELLER['x-user-id'],
         title: article.title,
+        description: article.description,
+        categoryId: category.id,
+        photoUrls: article.photoUrls,
         price: { amountInCents: 12_000, currency: 'EUR' },
       },
     });
