@@ -7,7 +7,7 @@ Chaque décision structurante est consignée dans un fichier Markdown numéroté
 | 0001 | [Architecture microservices](0001-architecture-microservices.md)                     | Acceptée          |
 | 0002 | [Monorepo avec pnpm workspaces](0002-monorepo-pnpm.md)                               | Acceptée          |
 | 0003 | [TypeScript, NestJS et Next.js](0003-typescript-nestjs-nextjs.md)                    | Acceptée          |
-| 0004 | [RabbitMQ pour la communication asynchrone](0004-rabbitmq.md)                        | Acceptée          |
+| 0004 | [RabbitMQ pour la communication asynchrone](0004-rabbitmq.md)                        | Acceptée (COL-30) |
 | 0005 | [Keycloak pour l'identité et l'accès](0005-keycloak.md)                              | Acceptée (COL-29) |
 | 0006 | [PostgreSQL avec un schéma par service](0006-postgresql-schema-par-service.md)       | Acceptée          |
 | 0007 | [Kubernetes pour l'orchestration](0007-kubernetes.md)                                | Acceptée          |

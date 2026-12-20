@@ -18,9 +18,11 @@ collector-shop/
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
 │   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 ├── infra/
-│   └── docker/postgres/        # Script d'initialisation PostgreSQL
+│   ├── docker/postgres/        # Script d'initialisation PostgreSQL
+│   └── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
 ├── docs/
-│   └── adr/                    # Décisions d'architecture
+│   ├── adr/                    # Décisions d'architecture
+│   └── experiments/            # Protocoles d'expérimentation
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```

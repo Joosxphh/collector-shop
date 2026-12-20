@@ -31,9 +31,14 @@ log "Suppression de l'éventuel cluster ${CLUSTER_NAME}"
 k3d cluster delete "${CLUSTER_NAME}" 2>/dev/null || true
 
 log "Création du cluster ${CLUSTER_NAME} (sans Traefik)"
+# Le nœud partage le disque du poste : au-delà de 85 % d'occupation, le kubelet supprimerait les
+# images inutilisées, y compris celles importées à la main (introuvables sur un registre).
 k3d cluster create "${CLUSTER_NAME}" \
   --servers 1 \
   --k3s-arg "--disable=traefik@server:0" \
+  --k3s-arg "--kubelet-arg=image-gc-high-threshold=100@server:0" \
+  --k3s-arg "--kubelet-arg=image-gc-low-threshold=99@server:0" \
+  --k3s-arg "--kubelet-arg=eviction-hard=imagefs.available<1%,nodefs.available<1%@server:0" \
   -p "127.0.0.1:${HTTP_PORT}:80@loadbalancer" \
   -p "127.0.0.1:${HTTPS_PORT}:443@loadbalancer" \
   --wait
