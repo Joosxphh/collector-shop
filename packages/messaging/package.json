@@ -13,7 +13,9 @@
     "prepare": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:cov": "jest --coverage"
+    "test:cov": "jest --coverage",
+    "test:unit": "jest --roots='<rootDir>/src'",
+    "test:integration": "jest --roots='<rootDir>/test'"
   },
   "dependencies": {
     "@collector/contracts": "workspace:*",
@@ -26,6 +28,10 @@
   },
   "devDependencies": {
     "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "@nestjs/testing": "^11.2.12",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/amqplib": "^2.2.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.5",
@@ -33,6 +39,7 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "testcontainers": "^12.2.3",
     "ts-jest": "^29.4.15",
     "typeorm": "^1.1.4",
     "typescript": "~5.9.3"
@@ -44,7 +51,8 @@
       "ts"
     ],
     "roots": [
-      "<rootDir>/src"
+      "<rootDir>/src",
+      "<rootDir>/test"
     ],
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
@@ -64,6 +72,7 @@
           "projectRoot": "../.."
         }
       ]
-    ]
+    ],
+    "testTimeout": 30000
   }
 }
