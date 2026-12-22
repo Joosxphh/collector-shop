@@ -26,6 +26,10 @@ spec:
     kubernetes:
       envoyService:
         name: {{ .Values.gateway.serviceName }}
+        {{- with .Values.gateway.serviceAnnotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
       envoyDeployment:
         replicas: {{ .Values.gateway.proxyReplicas }}
 ---

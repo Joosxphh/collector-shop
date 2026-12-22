@@ -1,0 +1,53 @@
+# TLS de la Gateway sans nom de domaine : autorité de certification auto-signée (cert-manager),
+# puis certificat de l'adresse publique du répartiteur de charge (${PUBLIC_HOST}, remplacé par
+# up.sh). Le certificat de l'autorité est exporté par up.sh dans infra/aws/.generated/ca.crt.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: collector-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: collector-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: Collector.shop staging CA
+  secretName: collector-ca
+  duration: 2160h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: collector-selfsigned
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: collector-ca
+spec:
+  ca:
+    secretName: collector-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: collector-staging-tls
+  # Namespace de la Gateway (le Secret doit s'y trouver).
+  namespace: staging
+spec:
+  secretName: collector-staging-tls
+  dnsNames:
+    - ${PUBLIC_HOST}
+  duration: 720h
+  renewBefore: 168h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: collector-ca
+    kind: ClusterIssuer

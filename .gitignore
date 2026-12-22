@@ -163,3 +163,15 @@ next-env.d.ts
 apps/web/e2e/.category.json
 apps/web/test-results/
 apps/web/playwright-report/
+
+# Terraform (infra/terraform) : état local, contenant des identifiants de ressources du compte
+# AWS ; plans et répertoires de travail. .terraform.lock.hcl, lui, est versionné.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*.tfvars
+!*.tfvars.example
+# Fichiers générés par infra/aws/up.sh (autorité de certification, accès au cluster).
+infra/aws/.generated/
