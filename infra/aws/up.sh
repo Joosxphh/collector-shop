@@ -51,11 +51,35 @@ done
 echo "les 4 images sont publiées et publiques"
 
 log "VPC et cluster EKS (Terraform)"
+# wait_for_nodes <node group> : attend que le nombre de nœuds voulu soit Ready (25 minutes au
+# plus). Après un redémarrage de la session du Learner Lab, les nœuds arrêtés sont remplacés et
+# les premiers lancements peuvent échouer (Client.InternalError : la clé KMS aws/ebs refuse
+# kms:Decrypt le temps que son autorisation se propage) ; l'Auto Scaling Group retente seul,
+# avec un délai croissant. La cause relevée par EKS est affichée pendant l'attente.
+wait_for_nodes() {
+  local node_group="$1" desired ready issue last_issue="" deadline=$((SECONDS + 1500))
+  desired="$(aws eks describe-nodegroup --cluster-name "${CLUSTER_NAME}" --nodegroup-name "${node_group}" \
+    --query 'nodegroup.scalingConfig.desiredSize' --output text)"
+  while true; do
+    ready="$(k get nodes --no-headers 2>/dev/null | awk '$2 == "Ready"' | wc -l)"
+    ((ready >= desired)) && break
+    ((SECONDS < deadline)) || fail "${ready}/${desired} nœuds prêts après 25 minutes (docs/deploiement-aws.md, limites)"
+    issue="$(aws eks describe-nodegroup --cluster-name "${CLUSTER_NAME}" --nodegroup-name "${node_group}" \
+      --query 'nodegroup.health.issues[0].[code,message]' --output text 2>/dev/null || true)"
+    if [[ -n "${issue}" && "${issue}" != "None" && "${issue}" != "${last_issue}" ]]; then
+      log "Node group dégradé, l'Auto Scaling Group retente : ${issue}"
+      last_issue="${issue}"
+    fi
+    sleep 20
+  done
+  log "${ready}/${desired} nœuds prêts"
+}
+
 tf init -input=false >/dev/null
 tf apply -input=false -auto-approve
 CLUSTER_NAME="$(tf output -raw cluster_name)"
 aws eks update-kubeconfig --region "${AWS_REGION}" --name "${CLUSTER_NAME}" --alias "${CONTEXT}" >/dev/null
-k wait nodes --all --for=condition=Ready --timeout=10m
+wait_for_nodes "$(tf output -raw node_group_name)"
 
 log "Stockage local-path (classe par défaut)"
 # Le rôle des nœuds du Learner Lab n'a pas les droits EBS : pas de pilote EBS CSI. Les volumes
@@ -167,6 +191,24 @@ envsubst '${PUBLIC_HOST}' <"${AWS_DIR}/k8s/tls.yaml" | k apply -f - >/dev/null
 k -n "${NS}" wait certificate/collector-staging-tls --for=condition=Ready --timeout=3m
 k -n cert-manager get secret collector-ca -o jsonpath='{.data.ca\.crt}' | base64 -d >"${GEN_DIR}/ca.crt"
 echo "autorité exportée : ${GEN_DIR}/ca.crt"
+
+# Volumes local-path dont le nœud n'existe plus (nœuds remplacés après un redémarrage de la
+# session du Learner Lab) : leurs données ont disparu avec le disque du nœud, et les pods qui
+# les réclament resteraient en attente. Les PVC et PV sont supprimés pour être recréés vides ;
+# PostgreSQL se réinitialise alors depuis le Secret platform-credentials.
+purge_orphan_volumes() {
+  local nodes pv node claim
+  nodes=" $(k get nodes -o jsonpath='{.items[*].metadata.name}') "
+  while read -r pv node claim; do
+    [[ -z "${pv}" || "${nodes}" == *" ${node} "* ]] && continue
+    log "Volume ${claim} perdu avec le nœud ${node} : recréé vide"
+    k -n "${NS}" delete pvc "${claim}" --wait=false >/dev/null 2>&1 || true
+    k -n "${NS}" delete pod -l "app.kubernetes.io/name=postgres" --ignore-not-found >/dev/null
+    k -n "${NS}" delete pod -l "app.kubernetes.io/name=collector-rabbitmq" --ignore-not-found >/dev/null
+    k delete pv "${pv}" --wait=false >/dev/null 2>&1 || true
+  done < <(k get pv -o jsonpath='{range .items[?(@.spec.storageClassName=="local-path")]}{.metadata.name} {.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]} {.spec.claimRef.name}{"\n"}{end}')
+}
+purge_orphan_volumes
 
 log "PostgreSQL, Mailpit et RabbitMQ"
 k -n "${NS}" apply -f "${AWS_DIR}/k8s/postgres.yaml" -f "${AWS_DIR}/k8s/mailpit.yaml" >/dev/null
