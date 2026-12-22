@@ -17,12 +17,15 @@ collector-shop/
 ├── packages/
 │   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
-│   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
+│   ├── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
+│   └── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
 ├── infra/
+│   ├── argocd/                 # Argo CD : values, projet, modèle d'Application (staging, production)
 │   ├── docker/postgres/        # Script d'initialisation PostgreSQL
-│   ├── aws/                    # Staging sur EKS : up.sh, down.sh, dépendances (PostgreSQL, Keycloak…)
+│   ├── aws/                    # Staging et production sur EKS : up.sh, down.sh, load-test.sh, dépendances
 │   ├── helm/collector/         # Chart Helm des quatre applications (labo, staging, production)
 │   ├── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
+│   ├── monitoring/             # kube-prometheus-stack, tableau de bord Grafana, alertes
 │   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
 ├── tests/load/                 # Tests de charge k6
 ├── docs/
@@ -126,6 +129,8 @@ Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013
 
 Le paquet `@collector/auth` (`packages/auth`, [ADR 0014](docs/adr/0014-identite-partagee-et-notifications.md)) leur fournit l'identité transmise par la gateway et le contrôle des rôles (`@Roles`).
 
+Le paquet `@collector/metrics` (`packages/metrics`) mesure leurs requêtes HTTP (durée, route, code de réponse) pour Prometheus, sur le port `METRICS_PORT` posé par le chart Helm ; sans cette variable, en développement local, il n'ouvre rien ([`docs/observabilite.md`](docs/observabilite.md)).
+
 Après une modification d'un paquet de `packages/`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
 
 catalog-service publie ses événements par une outbox transactionnelle ([ADR 0012](docs/adr/0012-outbox-publication-evenements.md)) : `article.submitted` à la soumission, `article.published` à l'approbation, `article.price_changed` au changement de prix. Il consomme les résultats de modération (`article.approved`, `article.rejected`, `article.review_required`) depuis la file quorum durable `catalog.moderation-results`. moderation-service consomme `article.submitted` depuis `moderation.articles` et `article.price_changed` depuis `moderation.price-changes`. notification-service consomme `article.published` depuis `notification.published-articles` et `article.price_changed` depuis `notification.price-changes`. Dans tous les cas, l'acquittement est manuel :
@@ -204,5 +209,5 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
 - **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, SonarCloud, sécurité, build).
-- **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), l'environnement staging sur EKS (AWS Academy) dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md).
+- **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), les environnements staging et production sur EKS (AWS Academy), déployés par Argo CD, dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md), leur supervision et le test de charge dans le cluster dans [`docs/observabilite.md`](docs/observabilite.md).
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
