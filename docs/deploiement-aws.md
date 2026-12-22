@@ -10,6 +10,7 @@ Environnements **staging** et **production** de Collector.shop sur Amazon EKS, d
 | Dépendances par namespace | [`infra/aws/k8s`](../infra/aws/k8s) (PostgreSQL, Keycloak, Mailpit, RabbitMQ, TLS)                    |
 | Argo CD                   | [`infra/argocd`](../infra/argocd) (values du chart, projet, modèle d'Application)                     |
 | Valeurs du chart          | `values-<env>.yaml`, [`infra/aws/values-eks.yaml`](../infra/aws/values-eks.yaml), `values-image.yaml` |
+| Scans OWASP ZAP           | [`infra/aws/zap-scan.sh`](../infra/aws/zap-scan.sh), [`security/zap.md`](security/zap.md)             |
 | Supervision               | [`infra/monitoring`](../infra/monitoring), [`observabilite.md`](observabilite.md)                     |
 
 ## Architecture

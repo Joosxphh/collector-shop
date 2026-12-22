@@ -13,8 +13,9 @@
 # port-forward) s'il en a un, sinon sur celui de docker compose (RABBITMQ_API).
 #
 # L'origine de chaque réponse est contrôlée, pas seulement son code :
-#   - réponse d'Envoy (rejet JWT) : texte brut, sans en-tête x-powered-by ;
-#   - réponse de catalog-service (NestJS/Express) : JSON avec x-powered-by: Express.
+#   - réponse d'Envoy (rejet JWT) : texte brut (content-type: text/plain) ;
+#   - réponse de catalog-service (NestJS), erreurs comprises : JSON (application/json).
+#     L'en-tête x-powered-by, retiré depuis le scan OWASP ZAP, ne permet plus de les distinguer.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,7 +84,7 @@ request() {
   BODY="$(cat "${RESPONSE_DIR}/body")"
 }
 
-from_service() { grep -qi '^x-powered-by: Express' <<<"${HEADERS}"; }
+from_service() { grep -qi '^content-type: application/json' <<<"${HEADERS}"; }
 
 # check <description> <code attendu> <origine attendue : gateway|service> [motif du corps]
 check() {
