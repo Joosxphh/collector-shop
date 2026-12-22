@@ -1,0 +1,32 @@
+# Validation des JWT Keycloak sur la route protégée de catalog-service.
+# - issuer : URL publique fixée par KC_HOSTNAME (simple comparaison, jamais appelée) ;
+# - remoteJWKS : clés de signature lues depuis le cluster via host.k3d.internal
+#   (relais créé par setup.sh) ;
+# - audiences : le jeton doit avoir été émis pour collector-api (mapper d'audience Keycloak).
+# Un jeton absent, mal formé, expiré, mal signé, d'un autre émetteur ou d'une autre
+# audience est rejeté par Envoy (401) avant d'atteindre le service.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: catalog-service-jwt
+  namespace: collector
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: catalog-service
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: http://localhost:8180/realms/collector
+        audiences:
+          - collector-api
+        remoteJWKS:
+          uri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR labo sans TLS
+        # Claims transmis au service ; Envoy remplace tout en-tête de même nom envoyé
+        # par le client.
+        claimToHeaders:
+          - header: x-user-id
+            claim: sub
+          - header: x-user-roles
+            claim: realm_access.roles

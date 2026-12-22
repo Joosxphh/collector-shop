@@ -1,0 +1,12 @@
+# Labo COL-29 : catalog-service exposé par Envoy Gateway (Gateway API).
+# Prérequis : CRD Gateway API + Envoy Gateway installés, Secret catalog-service créé
+# (voir setup.sh : il n'est pas versionné).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - gateway.yaml
+  - catalog-service.yaml
+  - httproute-catalog.yaml
+  - securitypolicy-catalog.yaml
+  - networkpolicy-catalog.yaml

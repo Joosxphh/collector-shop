@@ -1,0 +1,24 @@
+# GatewayClass rattachée au contrôleur Envoy Gateway, et Gateway unique du cluster.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy-gateway
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: collector-gateway
+  namespace: collector
+spec:
+  gatewayClassName: envoy-gateway
+  listeners:
+    # Port 80 du Service LoadBalancer d'Envoy, publié sur l'hôte en 8080 par k3d.
+    # Le listener HTTPS (443 -> 8443) viendra avec le TLS.
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same

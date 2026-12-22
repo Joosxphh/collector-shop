@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+  namespace: collector
+  labels:
+    app.kubernetes.io/name: catalog-service
+    app.kubernetes.io/part-of: collector-shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalog-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: catalog-service
+        app.kubernetes.io/part-of: collector-shop
+    spec:
+      containers:
+        - name: catalog-service
+          # Image construite localement et importée avec « k3d image import ».
+          image: collector/catalog-service:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: CATALOG_SERVICE_PORT
+              value: '3001'
+            # Attribution du rôle vendeur (US-02) par l'API d'administration de Keycloak
+            # (docker compose, joint via le relais host.k3d.internal).
+            - name: KEYCLOAK_URL
+              value: http://host.k3d.internal:8180 # NOSONAR labo sans TLS
+            - name: KEYCLOAK_SELLER_ROLE_ID
+              value: 7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10
+          # CATALOG_DATABASE_URL, RABBITMQ_URL, KEYCLOAK_CATALOG_CLIENT_SECRET ; les migrations
+          # sont appliquées au démarrage.
+          envFrom:
+            - secretRef:
+                name: catalog-service
+          ports:
+            - name: http
+              containerPort: 3001
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+  namespace: collector
+  labels:
+    app.kubernetes.io/name: catalog-service
+spec:
+  selector:
+    app.kubernetes.io/name: catalog-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

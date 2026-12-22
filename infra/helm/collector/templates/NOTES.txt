@@ -1,0 +1,9 @@
+Collector.shop déployé dans le namespace {{ .Release.Namespace }} (release {{ .Release.Name }}).
+
+Services : {{ range $name, $svc := .Values.services }}{{ if $svc.enabled }}{{ $name }} {{ end }}{{ end }}
+
+  kubectl -n {{ .Release.Namespace }} get deploy,hpa,pdb
+  kubectl -n {{ .Release.Namespace }} get httproute,securitypolicy
+  kubectl -n {{ .Release.Namespace }} top pods
+
+Documentation : docs/deploiement.md

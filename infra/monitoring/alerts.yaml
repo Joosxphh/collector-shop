@@ -1,0 +1,82 @@
+# Objectif de service de Collector.shop : latence p95 < 300 ms et moins de 1 % d'erreurs (5xx).
+# Mesuré à deux endroits, par namespace (staging, production) et par service :
+#   source="service" : histogramme des services NestJS (@collector/metrics), hors /health ;
+#   source="gateway" : durées des requêtes vues par les proxys Envoy, vers chaque backend
+#                      (dont web, qui n'a pas de métriques propres).
+# Tests : infra/monitoring/alerts.test.yaml (promtool, voir docs/observabilite.md).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: collector-slo
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: collector-shop
+spec:
+  groups:
+    - name: collector-slo.records
+      rules:
+        - record: collector:requests:rate5m
+          labels: { source: service }
+          expr: sum by (namespace, service) (rate(http_server_request_duration_seconds_count{route!="/health"}[5m]))
+        - record: collector:request_duration_seconds:p95_5m
+          labels: { source: service }
+          expr: |
+            histogram_quantile(0.95,
+              sum by (namespace, service, le) (rate(http_server_request_duration_seconds_bucket{route!="/health"}[5m])))
+        - record: collector:request_errors:ratio_5m
+          labels: { source: service }
+          expr: |
+            sum by (namespace, service) (rate(http_server_request_duration_seconds_count{route!="/health", status_code=~"5.."}[5m]))
+            / ignoring (source)
+            collector:requests:rate5m{source="service"}
+        # Envoy : envoy_cluster_name = httproute/<namespace>/<service>[-public]/rule/<n> ; le
+        # namespace du proxy (envoy-gateway-system) est remplacé par celui de la route.
+        - record: collector:requests:rate5m
+          labels: { source: gateway }
+          expr: |
+            sum by (namespace, service) (
+              label_replace(label_replace(
+                rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/.+"}[5m]),
+                "namespace", "$1", "envoy_cluster_name", "httproute/([^/]+)/.+"),
+                "service", "$1", "envoy_cluster_name", "httproute/[^/]+/(.+?)(?:-public)?/rule/[0-9]+"))
+        - record: collector:request_duration_seconds:p95_5m
+          labels: { source: gateway }
+          expr: |
+            histogram_quantile(0.95,
+              sum by (namespace, service, le) (
+                label_replace(label_replace(
+                  rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/.+"}[5m]),
+                  "namespace", "$1", "envoy_cluster_name", "httproute/([^/]+)/.+"),
+                  "service", "$1", "envoy_cluster_name", "httproute/[^/]+/(.+?)(?:-public)?/rule/[0-9]+")))
+            / 1000
+        - record: collector:request_errors:ratio_5m
+          labels: { source: gateway }
+          expr: |
+            sum by (namespace, service) (
+              label_replace(label_replace(
+                rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/.+", envoy_response_code_class="5"}[5m]),
+                "namespace", "$1", "envoy_cluster_name", "httproute/([^/]+)/.+"),
+                "service", "$1", "envoy_cluster_name", "httproute/[^/]+/(.+?)(?:-public)?/rule/[0-9]+"))
+            / ignoring (source)
+            collector:requests:rate5m{source="gateway"}
+    - name: collector-slo.alerts
+      rules:
+        # Une seule alerte, dont l'étiquette condition dit quel seuil est franchi. Au-dessous de
+        # 0,1 requête par seconde, une requête lente ou en erreur ne suffit pas à la déclencher.
+        - alert: CollectorLatenceOuErreurs
+          expr: |
+            (
+              label_replace(collector:request_duration_seconds:p95_5m > 0.3, "condition", "latence p95 > 300 ms", "", "")
+              or
+              label_replace(collector:request_errors:ratio_5m > 0.01, "condition", "erreurs > 1 %", "", "")
+            )
+            and on (namespace, service, source) collector:requests:rate5m > 0.1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.namespace }}) : {{ $labels.condition }}'
+            description: >-
+              {{ $labels.condition }} depuis 5 minutes pour {{ $labels.service }} dans
+              {{ $labels.namespace }}, mesuré par {{ $labels.source }} (valeur {{ $value | humanize }}).
+              Tableau de bord Grafana « Collector.shop, services ».

@@ -1,0 +1,1243 @@
+{
+	"@programName": "ZAP",
+	"@version": "2.17.1",
+	"@generated": "Tue, 22 Dec 2026 16:12:17",
+	"created": "2026-12-22T16:12:17.321777581Z",
+	"insights":[
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.warn",
+			"description": "ZAP warnings logged - see the zap.log file for details",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "78"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.3xx",
+			"description": "Percentage of responses with status code 3xx",
+			"statistic": "20"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.application/javascript",
+			"description": "Percentage of endpoints with content type application/javascript",
+			"statistic": "35"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.application/octet-stream",
+			"description": "Percentage of endpoints with content type application/octet-stream",
+			"statistic": "3"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.text/css",
+			"description": "Percentage of endpoints with content type text/css",
+			"statistic": "12"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "29"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.text/javascript",
+			"description": "Percentage of endpoints with content type text/javascript",
+			"statistic": "3"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.text/plain",
+			"description": "Percentage of endpoints with content type text/plain",
+			"statistic": "3"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "93"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.POST",
+			"description": "Percentage of endpoints with method POST",
+			"statistic": "6"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "31"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "74"
+		}
+	],
+	"site":[ 
+		{
+			"@name": "https://staging.collector-shop.example",
+			"@host": "staging.collector-shop.example",
+			"@port": "443",
+			"@ssl": "true",
+			"alerts": [ 
+				{
+					"pluginid": "10202",
+					"alertRef": "10202",
+					"alert": "Absence of Anti-CSRF Tokens",
+					"name": "Absence of Anti-CSRF Tokens",
+					"riskcode": "2",
+					"confidence": "1",
+					"riskdesc": "Medium (Low)",
+					"desc": "<p>No Anti-CSRF tokens were found in a HTML submission form.</p><p>A cross-site request forgery is an attack that involves forcing a victim to send an HTTP request to a target destination without their knowledge or intent in order to perform an action as the victim. The underlying cause is application functionality using predictable URL/form actions in a repeatable way. The nature of the attack is that CSRF exploits the trust that a web site has for a user. By contrast, cross-site scripting (XSS) exploits the trust that a user has for a web site. Like XSS, CSRF attacks are not necessarily cross-site, but they can be. Cross-site request forgery is also known as CSRF, XSRF, one-click attack, session riding, confused deputy, and sea surf.</p><p></p><p>CSRF attacks are effective in a number of situations, including:</p><p>    * The victim has an active session on the target site.</p><p>    * The victim is authenticated via HTTP auth on the target site.</p><p>    * The victim is on the same local network as the target site.</p><p></p><p>CSRF has primarily been used to perform an action against a target site using the victim's privileges, but recent techniques have been discovered to disclose information by gaining access to the response. The risk of information disclosure is dramatically increased when the target site is vulnerable to XSS, because XSS can be used as a platform for CSRF, allowing the attack to operate within the bounds of the same-origin policy.</p>",
+					"instances":[ 
+						{
+							"id": "97",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?client_data=<masque>&client_id=web&tab_id=iE4UW09fN1c",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/registration (client_data,client_id,tab_id)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<form id=\"kc-register-form\" class=\"pf-v5-c-form pf-v5-u-w-100\" action=\"https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?session_code=YJ2y_v6hCKZmfpV2J7BOS7CqAnHuFkKIxFnFU00OrDc&amp;execution=e70e4e9b-d2b6-48e0-8ec8-bca064dbae11&amp;client_id=web&amp;tab_id=iE4UW09fN1c&amp;client_data=<masque>\" method=\"post\" novalidate=\"novalidate\">",
+							"otherinfo": "No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"email\" \"firstName\" \"lastName\" \"locale\" \"password\" \"password-confirm\" ]."
+						},
+						{
+							"id": "92",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<form id=\"kc-register-form\" class=\"pf-v5-c-form pf-v5-u-w-100\" action=\"https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?session_code=8oAZLrE9P7gF3cDXFPKbdvJlQUOit1eVc_XbuV9W9qw&amp;execution=e70e4e9b-d2b6-48e0-8ec8-bca064dbae11&amp;client_id=web&amp;tab_id=WwEs8zUkVhE&amp;client_data=<masque>\" method=\"post\" novalidate=\"novalidate\">",
+							"otherinfo": "No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"email\" \"firstName\" \"lastName\" \"locale\" \"password\" \"password-confirm\" ]."
+						},
+						{
+							"id": "91",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=dVTIhvZOyOI-2eTKrPTrcb3BPIoiTMSmNjjFgkPDRFw&code_challenge_method=S256&nonce=SMHXUaCIQJzog4fHmL3KtynJweA9oJhFi_gjAS40E78&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=O645hTB5g7W4kj2izXulM7EJmp_szrw1FxkB-uRRgOo",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<form id=\"kc-form-login\" class=\"pf-v5-c-form pf-v5-u-w-100\" onsubmit=\"login.disabled = true; return true;\" action=\"https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?session_code=EjMTN6xEt0VhCJNYQVrx59k5LJR0IQKxJJ_BzNu9Zb8&amp;execution=75e76815-aea2-4cdd-a5e7-7789407f5392&amp;client_id=web&amp;tab_id=dZVKqimn9s4&amp;client_data=<masque>\" method=\"post\" novalidate=\"novalidate\">",
+							"otherinfo": "No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"id-hidden-input\" \"password\" \"username\" ]."
+						},
+						{
+							"id": "71",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<form id=\"kc-form-login\" class=\"pf-v5-c-form pf-v5-u-w-100\" onsubmit=\"login.disabled = true; return true;\" action=\"https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?session_code=YJ2y_v6hCKZmfpV2J7BOS7CqAnHuFkKIxFnFU00OrDc&amp;execution=75e76815-aea2-4cdd-a5e7-7789407f5392&amp;client_id=web&amp;tab_id=iE4UW09fN1c&amp;client_data=<masque>\" method=\"post\" novalidate=\"novalidate\">",
+							"otherinfo": "No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"id-hidden-input\" \"password\" \"username\" ]."
+						},
+						{
+							"id": "90",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=WlU5nZ3vbbpfqKayJy5Lv0SoHiy8W7HKBoeIsHd4h6Y&code_challenge_method=S256&nonce=z6B0st8kwF4GGZWVBI5WHD738pYOIozIIWVFdBmUHZU&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=sXbh1-WWWKFwt757urNRt4UsensYxL_2YQ8Afw5akCA",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<form id=\"kc-form-login\" class=\"pf-v5-c-form pf-v5-u-w-100\" onsubmit=\"login.disabled = true; return true;\" action=\"https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?session_code=yFSwnG5o7K4a9lMvPh4NXIKRrmCI-v-ZpAiRmEeKCkM&amp;execution=75e76815-aea2-4cdd-a5e7-7789407f5392&amp;client_id=web&amp;tab_id=iIJV31--Hsk&amp;client_data=<masque>\" method=\"post\" novalidate=\"novalidate\">",
+							"otherinfo": "No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"id-hidden-input\" \"password\" \"username\" ]."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Phase: Architecture and Design</p><p>Use a vetted library or framework that does not allow this weakness to occur or provides constructs that make this weakness easier to avoid.</p><p>For example, use anti-CSRF packages such as the OWASP CSRFGuard.</p><p></p><p>Phase: Implementation</p><p>Ensure that your application is free of cross-site scripting issues, because most CSRF defenses can be bypassed using attacker-controlled script.</p><p></p><p>Phase: Architecture and Design</p><p>Generate a unique nonce for each form, place the nonce into the form, and verify the nonce upon receipt of the form. Be sure that the nonce is not predictable (CWE-330).</p><p>Note that this can be bypassed using XSS.</p><p></p><p>Identify especially dangerous operations. When the user performs a dangerous operation, send a separate confirmation request to ensure that the user intended to perform that operation.</p><p>Note that this can be bypassed using XSS.</p><p></p><p>Use the ESAPI Session Management control.</p><p>This control includes a component for CSRF.</p><p></p><p>Do not use the GET method for any request that triggers a state change.</p><p></p><p>Phase: Implementation</p><p>Check the HTTP Referer header to see if the request originated from an expected page. This could break legitimate functionality, because users or proxies may have disabled sending the Referer for privacy reasons.</p>",
+					"otherinfo": "<p>No known Anti-CSRF token [anticsrf, CSRFToken, __RequestVerificationToken, csrfmiddlewaretoken, authenticity_token, OWASP_CSRFTOKEN, anoncsrf, csrf_token, _csrf, _csrfSecret, __csrf_magic, CSRF, _token, _csrf_token, _csrfToken] was found in the following HTML form: [Form 1: \"email\" \"firstName\" \"lastName\" \"locale\" \"password\" \"password-confirm\" ].</p>",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html</p><p>https://cwe.mitre.org/data/definitions/352.html</p>",
+					"cweid": "352",
+					"wascid": "9",
+					"sourceid": "83"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-13",
+					"alert": "CSP: Failure to Define Directive with No Fallback",
+					"name": "CSP: Failure to Define Directive with No Fallback",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>The Content Security Policy fails to define one of the directives that has no fallback. Missing/excluding them is the same as allowing anything.</p>",
+					"instances":[ 
+						{
+							"id": "62",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
+							"otherinfo": "The directive(s): form-action, base-uri is/are among the directives that do not fallback to default-src."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The directive(s): form-action, base-uri is/are among the directives that do not fallback to default-src.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "54"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-4",
+					"alert": "CSP: Wildcard Directive",
+					"name": "CSP: Wildcard Directive",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "10",
+							"uri": "https://staging.collector-shop.example/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "default-src 'self'; script-src 'self' 'nonce-M2QzNmEzOWItMGRiNS00YjM4LTlhMWMtOWFjMTVkZTEwYWEz' 'strict-dynamic'; style-src 'self' 'nonce-M2QzNmEzOWItMGRiNS00YjM4LTlhMWMtOWFjMTVkZTEwYWEz'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://staging.collector-shop.example; frame-ancestors 'none'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, worker-src"
+						},
+						{
+							"id": "8",
+							"uri": "https://staging.collector-shop.example/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "default-src 'self'; script-src 'self' 'nonce-NDkwMGQ1NmMtZWZkMS00N2VlLThjMjQtZjRiYzg0MGNjMzE3' 'strict-dynamic'; style-src 'self' 'nonce-NDkwMGQ1NmMtZWZkMS00N2VlLThjMjQtZjRiYzg0MGNjMzE3'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://staging.collector-shop.example; frame-ancestors 'none'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, worker-src"
+						},
+						{
+							"id": "13",
+							"uri": "https://staging.collector-shop.example/?categorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b",
+							"nodeName": "https:\/\/staging.collector-shop.example\/ (categorie)",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "default-src 'self'; script-src 'self' 'nonce-YTE3ZmE2ZTgtM2RiMy00NzBlLTlkZjctZGNhMGZlNTM0MjFi' 'strict-dynamic'; style-src 'self' 'nonce-YTE3ZmE2ZTgtM2RiMy00NzBlLTlkZjctZGNhMGZlNTM0MjFi'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://staging.collector-shop.example; frame-ancestors 'none'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, worker-src"
+						},
+						{
+							"id": "37",
+							"uri": "https://staging.collector-shop.example/articles/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "default-src 'self'; script-src 'self' 'nonce-YmY2YTdiNzQtMDMyMy00ZTA4LTkzNzUtMTgzODQzMjZhOGZi' 'strict-dynamic'; style-src 'self' 'nonce-YmY2YTdiNzQtMDMyMy00ZTA4LTkzNzUtMTgzODQzMjZhOGZi'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://staging.collector-shop.example; frame-ancestors 'none'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, worker-src"
+						},
+						{
+							"id": "9",
+							"uri": "https://staging.collector-shop.example/sitemap.xml",
+							"nodeName": "https:\/\/staging.collector-shop.example\/sitemap.xml",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "default-src 'self'; script-src 'self' 'nonce-YzU5YTdmNzgtMDE3OC00ZjJhLWFmNjktNzQxZjJhZmNjYmZi' 'strict-dynamic'; style-src 'self' 'nonce-YzU5YTdmNzgtMDE3OC00ZjJhLWFmNjktNzQxZjJhZmNjYmZi'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://staging.collector-shop.example; frame-ancestors 'none'; upgrade-insecure-requests",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, worker-src"
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:</p><p>img-src, worker-src</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "7"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-5",
+					"alert": "CSP: script-src unsafe-inline",
+					"name": "CSP: script-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "64",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
+							"otherinfo": "script-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>script-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "54"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-6",
+					"alert": "CSP: style-src unsafe-inline",
+					"name": "CSP: style-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "65",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "content-security-policy",
+							"attack": "",
+							"evidence": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
+							"otherinfo": "style-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>style-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "54"
+				},
+				{
+					"pluginid": "10010",
+					"alertRef": "10010",
+					"alert": "Cookie No HttpOnly Flag",
+					"name": "Cookie No HttpOnly Flag",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>A cookie has been set without the HttpOnly flag, which means that the cookie can be accessed by JavaScript. If a malicious script can be run on this page then the cookie will be accessible and can be transmitted to another site. If this is a session cookie then session hijacking may be possible.</p>",
+					"instances":[ 
+						{
+							"id": "83",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_AUTH_SESSION_HASH",
+							"attack": "",
+							"evidence": "set-cookie: KC_AUTH_SESSION_HASH",
+							"otherinfo": ""
+						},
+						{
+							"id": "66",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_AUTH_SESSION_HASH",
+							"attack": "",
+							"evidence": "set-cookie: KC_AUTH_SESSION_HASH",
+							"otherinfo": ""
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Ensure that the HttpOnly flag is set for all cookies.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://community.owasp.org/HttpOnly</p>",
+					"cweid": "1004",
+					"wascid": "13",
+					"sourceid": "67"
+				},
+				{
+					"pluginid": "10054",
+					"alertRef": "10054-2",
+					"alert": "Cookie with SameSite Attribute None",
+					"name": "Cookie with SameSite Attribute None",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>A cookie has been set with its SameSite attribute set to \"none\", which means that the cookie can be sent as a result of a 'cross-site' request. The SameSite attribute is an effective counter measure to cross-site request forgery, cross-site script inclusion, and timing attacks.</p>",
+					"instances":[ 
+						{
+							"id": "87",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "AUTH_SESSION_ID",
+							"attack": "",
+							"evidence": "set-cookie: AUTH_SESSION_ID",
+							"otherinfo": ""
+						},
+						{
+							"id": "89",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_AUTH_SESSION_HASH",
+							"attack": "",
+							"evidence": "set-cookie: KC_AUTH_SESSION_HASH",
+							"otherinfo": ""
+						},
+						{
+							"id": "68",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "AUTH_SESSION_ID",
+							"attack": "",
+							"evidence": "set-cookie: AUTH_SESSION_ID",
+							"otherinfo": ""
+						},
+						{
+							"id": "69",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_AUTH_SESSION_HASH",
+							"attack": "",
+							"evidence": "set-cookie: KC_AUTH_SESSION_HASH",
+							"otherinfo": ""
+						},
+						{
+							"id": "70",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_RESTART",
+							"attack": "",
+							"evidence": "set-cookie: KC_RESTART",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": false,
+					"solution": "<p>Ensure that the SameSite attribute is set to either 'lax' or ideally 'strict' for all cookies.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-cookie-same-site</p>",
+					"cweid": "1275",
+					"wascid": "13",
+					"sourceid": "67"
+				},
+				{
+					"pluginid": "90004",
+					"alertRef": "90004-2",
+					"alert": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+					"name": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>Cross-Origin-Embedder-Policy header is a response header that prevents a document from loading any cross-origin resources that don't explicitly grant the document permission (using CORP or CORS).</p>",
+					"instances":[ 
+						{
+							"id": "41",
+							"uri": "https://staging.collector-shop.example/articles/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"method": "GET",
+							"param": "Cross-Origin-Embedder-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "54",
+							"uri": "https://staging.collector-shop.example/articles/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"method": "GET",
+							"param": "Cross-Origin-Embedder-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Ensure that the application/web server sets the Cross-Origin-Embedder-Policy header appropriately, and that it sets the Cross-Origin-Embedder-Policy header to 'require-corp' for documents.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that supports the Cross-Origin-Embedder-Policy header (https://caniuse.com/mdn-http_headers_cross-origin-embedder-policy).</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy</p>",
+					"cweid": "693",
+					"wascid": "14",
+					"sourceid": "40"
+				},
+				{
+					"pluginid": "90004",
+					"alertRef": "90004-3",
+					"alert": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+					"name": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>Cross-Origin-Opener-Policy header is a response header that allows a site to control if others included documents share the same browsing context. Sharing the same browsing context with untrusted documents might lead to data leak.</p>",
+					"instances":[ 
+						{
+							"id": "42",
+							"uri": "https://staging.collector-shop.example/articles/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"method": "GET",
+							"param": "Cross-Origin-Opener-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "56",
+							"uri": "https://staging.collector-shop.example/articles/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"method": "GET",
+							"param": "Cross-Origin-Opener-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Ensure that the application/web server sets the Cross-Origin-Opener-Policy header appropriately, and that it sets the Cross-Origin-Opener-Policy header to 'same-origin' for documents.</p><p>'same-origin-allow-popups' is considered as less secured and should be avoided.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that supports the Cross-Origin-Opener-Policy header (https://caniuse.com/mdn-http_headers_cross-origin-opener-policy).</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy</p>",
+					"cweid": "693",
+					"wascid": "14",
+					"sourceid": "40"
+				},
+				{
+					"pluginid": "90004",
+					"alertRef": "90004-1",
+					"alert": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+					"name": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>Cross-Origin-Resource-Policy header is an opt-in header designed to counter side-channels attacks like Spectre. Resource should be specifically set as shareable amongst different origins.</p>",
+					"instances":[ 
+						{
+							"id": "17",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/06-6mz9t7urzq.css",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/06-6mz9t7urzq.css",
+							"method": "GET",
+							"param": "Cross-Origin-Resource-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "18",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/0j0ilr9tbryj9.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/0j0ilr9tbryj9.js",
+							"method": "GET",
+							"param": "Cross-Origin-Resource-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "36",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/2a3ummi_17zb7.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/2a3ummi_17zb7.js",
+							"method": "GET",
+							"param": "Cross-Origin-Resource-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "31",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/turbopack-2lihmh2pdnr2x.js",
+							"method": "GET",
+							"param": "Cross-Origin-Resource-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "15",
+							"uri": "https://staging.collector-shop.example/robots.txt",
+							"nodeName": "https:\/\/staging.collector-shop.example\/robots.txt",
+							"method": "GET",
+							"param": "Cross-Origin-Resource-Policy",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that the application/web server sets the Cross-Origin-Resource-Policy header appropriately, and that it sets the Cross-Origin-Resource-Policy header to 'same-origin' for all web pages.</p><p>'same-site' is considered as less secured and should be avoided.</p><p>If resources must be shared, set the header to 'cross-origin'.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that supports the Cross-Origin-Resource-Policy header (https://caniuse.com/mdn-http_headers_cross-origin-resource-policy).</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy</p>",
+					"cweid": "693",
+					"wascid": "14",
+					"sourceid": "26"
+				},
+				{
+					"pluginid": "10063",
+					"alertRef": "10063-1",
+					"alert": "Permissions Policy Header Not Set",
+					"name": "Permissions Policy Header Not Set",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>Permissions Policy Header is an added layer of security that helps to restrict from unauthorized access or usage of browser/client features by web resources. This policy ensures the user privacy by limiting or specifying the features of the browsers can be used by the web resources. Permissions Policy provides a set of standard HTTP headers that allow website owners to limit which features of browsers can be used by the page such as camera, microphone, location, full screen etc.</p>",
+					"instances":[ 
+						{
+							"id": "16",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/0j0ilr9tbryj9.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/0j0ilr9tbryj9.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "35",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/2a3ummi_17zb7.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/2a3ummi_17zb7.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "59",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/2t7tudrwwu678.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/2t7tudrwwu678.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "52",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/3kg9pfyftl3yq.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/3kg9pfyftl3yq.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "30",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/turbopack-2lihmh2pdnr2x.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to set the Permissions-Policy header.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy</p><p>https://developer.chrome.com/blog/feature-policy/</p><p>https://scotthelme.co.uk/a-new-security-header-feature-policy/</p><p>https://w3c.github.io/webappsec-feature-policy/</p><p>https://www.smashingmagazine.com/2018/12/feature-policy/</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "34"
+				},
+				{
+					"pluginid": "10035",
+					"alertRef": "10035-1",
+					"alert": "Strict-Transport-Security Header Not Set",
+					"name": "Strict-Transport-Security Header Not Set",
+					"riskcode": "1",
+					"confidence": "3",
+					"riskdesc": "Low (High)",
+					"desc": "<p>HTTP Strict Transport Security (HSTS) is a web security policy mechanism whereby a web server declares that complying user agents (such as a web browser) are to interact with it using only secure HTTPS connections (i.e. HTTP layered over TLS/SSL). HSTS is an IETF standards track protocol and is specified in RFC 6797.</p>",
+					"instances":[ 
+						{
+							"id": "1",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/0j0ilr9tbryj9.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/0j0ilr9tbryj9.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "21",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/3kg9pfyftl3yq.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/3kg9pfyftl3yq.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "3",
+							"uri": "https://staging.collector-shop.example/robots.txt",
+							"nodeName": "https:\/\/staging.collector-shop.example\/robots.txt",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "19",
+							"uri": "https://staging.collector-shop.example/sitemap.xml",
+							"nodeName": "https:\/\/staging.collector-shop.example\/sitemap.xml",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "4",
+					"systemic": true,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to enforce Strict-Transport-Security.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html</p><p>https://community.owasp.org/Security_Headers</p><p>https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security</p><p>https://caniuse.com/stricttransportsecurity</p><p>https://datatracker.ietf.org/doc/html/rfc6797</p>",
+					"cweid": "319",
+					"wascid": "15",
+					"sourceid": "34"
+				},
+				{
+					"pluginid": "10021",
+					"alertRef": "10021",
+					"alert": "X-Content-Type-Options Header Missing",
+					"name": "X-Content-Type-Options Header Missing",
+					"riskcode": "1",
+					"confidence": "2",
+					"riskdesc": "Low (Medium)",
+					"desc": "<p>The Anti-MIME-Sniffing header X-Content-Type-Options was not set to 'nosniff'. This allows older versions of Internet Explorer and Chrome to perform MIME-sniffing on the response body, potentially causing the response body to be interpreted and displayed as a content type other than the declared content type. Current (early 2014) and legacy versions of Firefox will use the declared content type (if one is set), rather than performing MIME-sniffing.</p>",
+					"instances":[ 
+						{
+							"id": "6",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/06-6mz9t7urzq.css",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/06-6mz9t7urzq.css",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "5",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/0j0ilr9tbryj9.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/0j0ilr9tbryj9.js",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "22",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/3kg9pfyftl3yq.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/3kg9pfyftl3yq.js",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "28",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/turbopack-2lihmh2pdnr2x.js",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						},
+						{
+							"id": "7",
+							"uri": "https://staging.collector-shop.example/robots.txt",
+							"nodeName": "https:\/\/staging.collector-shop.example\/robots.txt",
+							"method": "GET",
+							"param": "x-content-type-options",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.\nAt \"High\" threshold this scan rule will not alert on client or server error responses."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Ensure that the application/web server sets the Content-Type header appropriately, and that it sets the X-Content-Type-Options header to 'nosniff' for all web pages.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that does not perform MIME-sniffing at all, or that can be directed by the web application/web server to not perform MIME-sniffing.</p>",
+					"otherinfo": "<p>This issue still applies to error type pages (401, 403, 500, etc.) as those pages are often still affected by injection issues, in which case there is still concern for browsers sniffing pages away from their actual content type.</p><p>At \"High\" threshold this scan rule will not alert on client or server error responses.</p>",
+					"reference": "<p>https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/gg622941(v=vs.85)</p><p>https://community.owasp.org/Security_Headers</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "26"
+				},
+				{
+					"pluginid": "10111",
+					"alertRef": "10111",
+					"alert": "Authentication Request Identified",
+					"name": "Authentication Request Identified",
+					"riskcode": "0",
+					"confidence": "3",
+					"riskdesc": "Informational (High)",
+					"desc": "<p>The given request has been identified as an authentication request. The 'Other Info' field contains a set of key=value lines which identify any relevant fields. If the request is in a context which has an Authentication Method set to \"Auto-Detect\" then this rule will change the authentication to match the request identified.</p>",
+					"instances":[ 
+						{
+							"id": "107",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=EjMTN6xEt0VhCJNYQVrx59k5LJR0IQKxJJ_BzNu9Zb8&tab_id=dZVKqimn9s4",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/authenticate (client_data,client_id,execution,session_code,tab_id)(credentialId,password,username)",
+							"method": "POST",
+							"param": "username",
+							"attack": "",
+							"evidence": "password",
+							"otherinfo": "userParam=username\nuserValue=ZAP\npasswordParam=password\nreferer=https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=dVTIhvZOyOI-2eTKrPTrcb3BPIoiTMSmNjjFgkPDRFw&code_challenge_method=S256&nonce=SMHXUaCIQJzog4fHmL3KtynJweA9oJhFi_gjAS40E78&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=O645hTB5g7W4kj2izXulM7EJmp_szrw1FxkB-uRRgOo"
+						},
+						{
+							"id": "112",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?client_data=<masque>&client_id=web&execution=e70e4e9b-d2b6-48e0-8ec8-bca064dbae11&session_code=YJ2y_v6hCKZmfpV2J7BOS7CqAnHuFkKIxFnFU00OrDc&tab_id=iE4UW09fN1c",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/registration (client_data,client_id,execution,session_code,tab_id)(email,firstName,lastName,locale,password,password-confirm)",
+							"method": "POST",
+							"param": "email",
+							"attack": "",
+							"evidence": "password",
+							"otherinfo": "userParam=email\nuserValue=zaproxy@example.com\npasswordParam=password\nreferer=https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?client_data=<masque>&client_id=web&tab_id=iE4UW09fN1c"
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>This is an informational alert rather than a vulnerability and so there is nothing to fix.</p>",
+					"otherinfo": "<p>userParam=username</p><p>userValue=ZAP</p><p>passwordParam=password</p><p>referer=https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=dVTIhvZOyOI-2eTKrPTrcb3BPIoiTMSmNjjFgkPDRFw&code_challenge_method=S256&nonce=SMHXUaCIQJzog4fHmL3KtynJweA9oJhFi_gjAS40E78&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=O645hTB5g7W4kj2izXulM7EJmp_szrw1FxkB-uRRgOo</p>",
+					"reference": "<p>https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-req-id/</p>",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "99"
+				},
+				{
+					"pluginid": "10024",
+					"alertRef": "10024",
+					"alert": "Information Disclosure - Sensitive Information in URL",
+					"name": "Information Disclosure - Sensitive Information in URL",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The request appeared to contain sensitive information leaked in the URL. This can violate PCI and most organizational compliance policies. You can configure the list of strings for this check to add or remove values specific to your environment.</p>",
+					"instances":[ 
+						{
+							"id": "109",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=EjMTN6xEt0VhCJNYQVrx59k5LJR0IQKxJJ_BzNu9Zb8&tab_id=dZVKqimn9s4",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/authenticate (client_data,client_id,execution,session_code,tab_id)(credentialId,password,username)",
+							"method": "POST",
+							"param": "session_code",
+							"attack": "",
+							"evidence": "session_code",
+							"otherinfo": "The URL contains potentially sensitive information. The following string was found via the pattern: session\nsession_code"
+						},
+						{
+							"id": "113",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?client_data=<masque>&client_id=web&execution=e70e4e9b-d2b6-48e0-8ec8-bca064dbae11&session_code=YJ2y_v6hCKZmfpV2J7BOS7CqAnHuFkKIxFnFU00OrDc&tab_id=iE4UW09fN1c",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/registration (client_data,client_id,execution,session_code,tab_id)(email,firstName,lastName,locale,password,password-confirm)",
+							"method": "POST",
+							"param": "session_code",
+							"attack": "",
+							"evidence": "session_code",
+							"otherinfo": "The URL contains potentially sensitive information. The following string was found via the pattern: session\nsession_code"
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Do not pass sensitive information in URIs.</p>",
+					"otherinfo": "<p>The URL contains potentially sensitive information. The following string was found via the pattern: session</p><p>session_code</p>",
+					"reference": "",
+					"cweid": "598",
+					"wascid": "13",
+					"sourceid": "99"
+				},
+				{
+					"pluginid": "10049",
+					"alertRef": "10049-1",
+					"alert": "Non-Storable Content",
+					"name": "Non-Storable Content",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response contents are not storable by caching components such as proxy servers. If the response does not contain sensitive, personal or user-specific information, it may benefit from being stored and cached, to improve performance.</p>",
+					"instances":[ 
+						{
+							"id": "39",
+							"uri": "https://staging.collector-shop.example/articles/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/8d8439a7-a218-44d5-8c91-6d8ff86b6247",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "no-store",
+							"otherinfo": ""
+						},
+						{
+							"id": "50",
+							"uri": "https://staging.collector-shop.example/articles/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"nodeName": "https:\/\/staging.collector-shop.example\/articles\/bbd08d1e-4299-4a4d-8ed4-f3e380e526c1",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "no-store",
+							"otherinfo": ""
+						},
+						{
+							"id": "44",
+							"uri": "https://staging.collector-shop.example/auth/login?returnTo=%2Fsitemap.xml",
+							"nodeName": "https:\/\/staging.collector-shop.example\/auth\/login (returnTo)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "no-store",
+							"otherinfo": ""
+						},
+						{
+							"id": "51",
+							"uri": "https://staging.collector-shop.example/auth/register",
+							"nodeName": "https:\/\/staging.collector-shop.example\/auth\/register",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "no-store",
+							"otherinfo": ""
+						},
+						{
+							"id": "47",
+							"uri": "https://staging.collector-shop.example/sitemap.xml",
+							"nodeName": "https:\/\/staging.collector-shop.example\/sitemap.xml",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "no-store",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": false,
+					"solution": "<p>The content may be marked as storable by ensuring that the following conditions are satisfied:</p><p>The request method must be understood by the cache and defined as being cacheable (\"GET\", \"HEAD\", and \"POST\" are currently defined as cacheable)</p><p>The response status code must be understood by the cache (one of the 1XX, 2XX, 3XX, 4XX, or 5XX response classes are generally understood)</p><p>The \"no-store\" cache directive must not appear in the request or response header fields</p><p>For caching by \"shared\" caches such as \"proxy\" caches, the \"private\" response directive must not appear in the response</p><p>For caching by \"shared\" caches such as \"proxy\" caches, the \"Authorization\" header field must not appear in the request, unless the response explicitly allows it (using one of the \"must-revalidate\", \"public\", or \"s-maxage\" Cache-Control response directives)</p><p>In addition to the conditions above, at least one of the following conditions must also be satisfied by the response:</p><p>It must contain an \"Expires\" header field</p><p>It must contain a \"max-age\" response directive</p><p>For \"shared\" caches such as \"proxy\" caches, it must contain a \"s-maxage\" response directive</p><p>It must contain a \"Cache Control Extension\" that allows it to be cached</p><p>It must have a status code that is defined as cacheable by default (200, 203, 204, 206, 300, 301, 404, 405, 410, 414, 501).</p>",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html</p>",
+					"cweid": "524",
+					"wascid": "13",
+					"sourceid": "40"
+				},
+				{
+					"pluginid": "10015",
+					"alertRef": "10015",
+					"alert": "Re-examine Cache-control Directives",
+					"name": "Re-examine Cache-control Directives",
+					"riskcode": "0",
+					"confidence": "1",
+					"riskdesc": "Informational (Low)",
+					"desc": "<p>The cache-control header has not been set properly or is missing, allowing the browser and proxies to cache content. For static assets like css, js, or image files this might be intended, however, the resources should be reviewed to ensure that no sensitive content will be cached.</p>",
+					"instances":[ 
+						{
+							"id": "102",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&tab_id=WwEs8zUkVhE",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/authenticate (client_data,client_id,tab_id)",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "no-store, must-revalidate, max-age=0",
+							"otherinfo": ""
+						},
+						{
+							"id": "96",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/registration?client_data=<masque>&client_id=web&tab_id=iE4UW09fN1c",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/registration (client_data,client_id,tab_id)",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "no-store, must-revalidate, max-age=0",
+							"otherinfo": ""
+						},
+						{
+							"id": "81",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "no-store, must-revalidate, max-age=0",
+							"otherinfo": ""
+						},
+						{
+							"id": "61",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "no-store, must-revalidate, max-age=0",
+							"otherinfo": ""
+						}
+					],
+					"count": "4",
+					"systemic": false,
+					"solution": "<p>For secure content, ensure the cache-control HTTP header is set with \"no-cache, no-store, must-revalidate\". If an asset should be cached consider setting the directives \"public, max-age, immutable\".</p>",
+					"otherinfo": "",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching</p><p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control</p><p>https://grayduck.mn/2021/09/13/cache-control-recommendations/</p>",
+					"cweid": "525",
+					"wascid": "13",
+					"sourceid": "85"
+				},
+				{
+					"pluginid": "10112",
+					"alertRef": "10112",
+					"alert": "Session Management Response Identified",
+					"name": "Session Management Response Identified",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The given response has been identified as containing a session management token. The 'Other Info' field contains a set of header tokens that can be used in the Header Based Session Management Method. If the request is in a context which has a Session Management Method set to \"Auto-Detect\" then this rule will change the session management to use the tokens identified.</p>",
+					"instances":[ 
+						{
+							"id": "4",
+							"uri": "https://staging.collector-shop.example/auth/login?returnTo=%2F",
+							"nodeName": "https:\/\/staging.collector-shop.example\/auth\/login (returnTo)",
+							"method": "GET",
+							"param": "cs_login",
+							"attack": "",
+							"evidence": "cs_login",
+							"otherinfo": "cookie:cs_login"
+						},
+						{
+							"id": "20",
+							"uri": "https://staging.collector-shop.example/auth/register",
+							"nodeName": "https:\/\/staging.collector-shop.example\/auth\/register",
+							"method": "GET",
+							"param": "cs_login",
+							"attack": "",
+							"evidence": "cs_login",
+							"otherinfo": "cookie:cs_login"
+						},
+						{
+							"id": "67",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=pzaB_AFZV97PtZICk5VeEcH3liY3EVN4B7hRTOboGwI&code_challenge_method=S256&nonce=Mrt_OROP-GaLvJWNkHHxlKN-_HVvmipNcK8lBl6SDFY&prompt=create&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=zh7XZpvdzoWGfSQxmwQpv9XbsdRPEpAjTAE6z-rh6Mw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,prompt,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_AUTH_SESSION_HASH",
+							"attack": "",
+							"evidence": "KC_AUTH_SESSION_HASH",
+							"otherinfo": "cookie:KC_AUTH_SESSION_HASH\ncookie:AUTH_SESSION_ID"
+						},
+						{
+							"id": "60",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/protocol/openid-connect/auth?client_id=web&code_challenge=-j2XB-T3DEPbclQ5Yc4HMJqs7-oegoay19VlO74ROqM&code_challenge_method=S256&nonce=eqyZ23t-rsNkAoUQ4WV7tG3y9SrRcuHkioXqZj_h-i8&redirect_uri=https%3A%2F%2Fstaging.collector-shop.example%2Fauth%2Fcallback&response_type=code&scope=openid+profile+email&state=CNdnfpBvzjAakdU6vsibIdl-dws4yJxU3b6HbV_kILw",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/protocol\/openid-connect\/auth (client_id,code_challenge,code_challenge_method,nonce,redirect_uri,response_type,scope,state)",
+							"method": "GET",
+							"param": "KC_RESTART",
+							"attack": "",
+							"evidence": "KC_RESTART",
+							"otherinfo": "cookie:KC_RESTART\ncookie:KC_AUTH_SESSION_HASH\ncookie:AUTH_SESSION_ID"
+						}
+					],
+					"count": "4",
+					"systemic": false,
+					"solution": "<p>This is an informational alert rather than a vulnerability and so there is nothing to fix.</p>",
+					"otherinfo": "<p>cookie:cs_login</p>",
+					"reference": "<p>https://www.zaproxy.org/docs/desktop/addons/authentication-helper/session-mgmt-id/</p>",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "31"
+				},
+				{
+					"pluginid": "10049",
+					"alertRef": "10049-3",
+					"alert": "Storable and Cacheable Content",
+					"name": "Storable and Cacheable Content",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response contents are storable by caching components such as proxy servers, and may be retrieved directly from the cache, rather than from the origin server by the caching servers, in response to similar requests from other users. If the response data is sensitive, personal or user-specific, this may result in sensitive information being leaked. In some cases, this may even result in a user gaining complete control of the session of another user, depending on the configuration of the caching components in use in their environment. This is primarily an issue where \"shared\" caching servers such as \"proxy\" caches are configured on the local network. This configuration is typically found in corporate or educational environments, for instance.</p>",
+					"instances":[ 
+						{
+							"id": "14",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/06-6mz9t7urzq.css",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/06-6mz9t7urzq.css",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "11",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/0j0ilr9tbryj9.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/0j0ilr9tbryj9.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "34",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/2a3ummi_17zb7.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/2a3ummi_17zb7.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "49",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/3kg9pfyftl3yq.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/3kg9pfyftl3yq.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=31536000",
+							"otherinfo": ""
+						},
+						{
+							"id": "29",
+							"uri": "https://staging.collector-shop.example/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+							"nodeName": "https:\/\/staging.collector-shop.example\/_next\/static\/chunks\/turbopack-2lihmh2pdnr2x.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=31536000",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": false,
+					"solution": "<p>Validate that the response does not contain sensitive, personal or user-specific information. If it does, consider the use of the following HTTP response headers, to limit, or prevent the content being stored and retrieved from the cache by another user:</p><p>Cache-Control: no-cache, no-store, must-revalidate, private</p><p>Pragma: no-cache</p><p>Expires: 0</p><p>This configuration directs both HTTP 1.0 and HTTP 1.1 compliant caching servers to not store the response, and to not retrieve the response (without validation) from the cache, in response to a similar request.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html</p>",
+					"cweid": "524",
+					"wascid": "13",
+					"sourceid": "26"
+				},
+				{
+					"pluginid": "10049",
+					"alertRef": "10049-2",
+					"alert": "Storable but Non-Cacheable Content",
+					"name": "Storable but Non-Cacheable Content",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response contents are storable by caching components such as proxy servers, but will not be retrieved directly from the cache, without validating the request upstream, in response to similar requests from other users.</p>",
+					"instances":[ 
+						{
+							"id": "12",
+							"uri": "https://staging.collector-shop.example/robots.txt",
+							"nodeName": "https:\/\/staging.collector-shop.example\/robots.txt",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "max-age=0",
+							"otherinfo": ""
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html</p>",
+					"cweid": "524",
+					"wascid": "13",
+					"sourceid": "6"
+				},
+				{
+					"pluginid": "10031",
+					"alertRef": "10031",
+					"alert": "User Controllable HTML Element Attribute (Potential XSS)",
+					"name": "User Controllable HTML Element Attribute (Potential XSS)",
+					"riskcode": "0",
+					"confidence": "1",
+					"riskdesc": "Informational (Low)",
+					"desc": "<p>This check looks at user-supplied input in query string parameters and POST data to identify where certain HTML attribute values might be controlled. This provides hot-spot detection for XSS (cross-site scripting) that will require further review by a security analyst to determine exploitability.</p>",
+					"instances":[ 
+						{
+							"id": "26",
+							"uri": "https://staging.collector-shop.example/?categorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b",
+							"nodeName": "https:\/\/staging.collector-shop.example\/ (categorie)",
+							"method": "GET",
+							"param": "categorie",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://staging.collector-shop.example/?categorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b\n\nappears to include user input in:\na(n) [option] tag [value] attribute\n\nThe user input found was:\ncategorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b\n\nThe user-controlled value was:\nc5c84a53-3da9-4087-8ea3-76c0bf88004b"
+						},
+						{
+							"id": "140",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=yFSwnG5o7K4a9lMvPh4NXIKRrmCI-v-ZpAiRmEeKCkM&tab_id=iIJV31--Hsk",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/authenticate (client_data,client_id,execution,session_code,tab_id)(credentialId,password,username)",
+							"method": "POST",
+							"param": "password",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=yFSwnG5o7K4a9lMvPh4NXIKRrmCI-v-ZpAiRmEeKCkM&tab_id=iIJV31--Hsk\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\npassword=ZAP\n\nThe user-controlled value was:\nzap"
+						},
+						{
+							"id": "141",
+							"uri": "https://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=yFSwnG5o7K4a9lMvPh4NXIKRrmCI-v-ZpAiRmEeKCkM&tab_id=iIJV31--Hsk",
+							"nodeName": "https:\/\/staging.collector-shop.example\/keycloak\/realms\/collector\/login-actions\/authenticate (client_data,client_id,execution,session_code,tab_id)(credentialId,password,username)",
+							"method": "POST",
+							"param": "username",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://staging.collector-shop.example/keycloak/realms/collector/login-actions/authenticate?client_data=<masque>&client_id=web&execution=75e76815-aea2-4cdd-a5e7-7789407f5392&session_code=yFSwnG5o7K4a9lMvPh4NXIKRrmCI-v-ZpAiRmEeKCkM&tab_id=iIJV31--Hsk\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nusername=ZAP\n\nThe user-controlled value was:\nzap"
+						}
+					],
+					"count": "3",
+					"systemic": false,
+					"solution": "<p>Validate all input and sanitize output it before writing to any HTML attributes.</p>",
+					"otherinfo": "<p>User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:</p><p></p><p>https://staging.collector-shop.example/?categorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b</p><p></p><p>appears to include user input in:</p><p>a(n) [option] tag [value] attribute</p><p></p><p>The user input found was:</p><p>categorie=c5c84a53-3da9-4087-8ea3-76c0bf88004b</p><p></p><p>The user-controlled value was:</p><p>c5c84a53-3da9-4087-8ea3-76c0bf88004b</p>",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html</p>",
+					"cweid": "20",
+					"wascid": "20",
+					"sourceid": "30"
+				}
+			]
+		}
+	],
+	"sequences":[
+	]
+
+}

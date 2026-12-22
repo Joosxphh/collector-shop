@@ -1,0 +1,26 @@
+{{- /* Collecte des métriques des services NestJS par Prometheus (kube-prometheus-stack). */}}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- range $name, $svc := .Values.services }}
+{{- if and $svc.enabled $svc.metrics }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+    {{- with $.Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "collector.selectorLabels" $ctx | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ $.Values.metrics.serviceMonitor.interval }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,291 @@
+# Pipeline d'intégration continue de Collector.shop (documentation : docs/ci.md).
+#
+# Graphe des jobs :
+#   quality ──> build
+#           └─> e2e
+#   tests ────> sonarcloud (PR et push sur develop seulement)
+#   security
+#
+# Les actions sont figées sur un SHA de commit (la version correspondante est en
+# commentaire) : un tag peut être déplacé, un SHA non.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+# Permissions minimales par défaut : lecture du dépôt uniquement.
+permissions:
+  contents: read
+
+# Une nouvelle exécution sur la même branche ou PR annule la précédente.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  TRIVY_VERSION: 'v0.77.0'
+  # Image Gitleaks v8.30.1, figée par son digest.
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+jobs:
+  quality:
+    name: Qualité (lint, format, types)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Version de pnpm lue dans le champ packageManager de package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      - name: Lint (ESLint)
+        run: pnpm lint
+      - name: Formatage (Prettier)
+        run: pnpm format:check
+      - name: Vérification des types (TypeScript)
+        run: pnpm typecheck
+
+  tests:
+    name: Tests et couverture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      - name: Tests unitaires et d'intégration avec couverture
+        run: pnpm test:cov
+      - name: Publication des rapports de couverture (lcov)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lcov
+          path: |
+            apps/*/coverage/lcov.info
+            packages/*/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+
+  sonarcloud:
+    name: SonarCloud (quality gate)
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Plan gratuit de SonarCloud : seules la branche principale du projet (develop) et les PR
+    # sont analysées. main ne reçoit que des fusions de develop, déjà analysées : pas
+    # d'analyse sur ses push. Le secret SONAR_TOKEN n'est pas transmis aux PR venant d'un fork.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historique complet : attribution des lignes (blame) et détection du nouveau code.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Récupération des rapports de couverture
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-lcov
+      - name: Analyse SonarCloud
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          # Configuration dans sonar-project.properties. Le job échoue si la quality
+          # gate n'est pas au vert (attente du résultat, 5 minutes au plus).
+          args: >
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+
+  security:
+    name: Sécurité (secrets, dépendances, Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historique complet : Gitleaks analyse tous les commits.
+          fetch-depth: 0
+          persist-credentials: false
+      # pnpm audit lit pnpm-lock.yaml : pas besoin d'installer les dépendances.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Chaque contrôle s'exécute même si le précédent a échoué (!cancelled()) :
+      # tous les résultats sont visibles, et le job échoue si l'un d'eux échoue.
+      - name: Gitleaks (secrets dans l'historique Git)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "${GITHUB_WORKSPACE}:/repo" \
+            "${GITLEAKS_IMAGE}" git /repo --redact --no-banner --verbose
+
+      - name: pnpm audit (échec sur vulnérabilité critique)
+        if: ${{ !cancelled() }}
+        run: pnpm audit --audit-level critical
+
+      - name: Trivy, système de fichiers (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Construction de l'image catalog-service
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/catalog-service/Dockerfile -t collector/catalog-service:ci .
+
+      - name: Trivy, image catalog-service (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/catalog-service:ci
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Construction de l'image moderation-service
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/moderation-service/Dockerfile -t collector/moderation-service:ci .
+
+      - name: Trivy, image moderation-service (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/moderation-service:ci
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Construction de l'image notification-service
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/notification-service/Dockerfile -t collector/notification-service:ci .
+
+      - name: Trivy, image notification-service (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/notification-service:ci
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Construction de l'image web
+        if: ${{ !cancelled() }}
+        run: docker build -f apps/web/Dockerfile -t collector/web:ci .
+
+      - name: Trivy, image web (échec sur CRITICAL)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: collector/web:ci
+          severity: CRITICAL
+          exit-code: '1'
+
+  # Parcours principaux dans Chrome (Playwright) : application web, gateway Envoy (JWT),
+  # services, RabbitMQ, PostgreSQL et Keycloak avec le realm du dépôt, puis scan OWASP ZAP
+  # baseline de l'application sur la même pile. Voir docs/ci.md.
+  e2e:
+    name: Tests de bout en bout (Playwright)
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      # Même image que tests/security/zap/baseline-ci.sh (version et empreinte figées).
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      # Téléchargement des images pendant le build (docker compose pull est sans état).
+      - name: Téléchargement des images de la pile
+        run: |
+          docker compose pull --quiet &> /tmp/pull.log &
+          docker pull --quiet "${ZAP_IMAGE}" &> /tmp/pull-zap.log &
+      - name: Build des services et de l'application web
+        run: pnpm build
+      # Projet compose collector-e2e : attente des contrôles de santé (realm importé).
+      - name: Démarrage de la pile
+        run: apps/web/e2e/stack.sh up
+      # Chrome est fourni par l'image ubuntu-24.04 du runner (channel: 'chrome').
+      - name: Parcours Playwright
+        run: pnpm --filter @collector/web test:e2e
+      # Scan passif OWASP ZAP de l'application, sur la même pile (services relancés par
+      # Playwright) : échec sur toute alerte High et sur les règles en FAIL de
+      # tests/security/zap/rules.tsv. Voir docs/security/zap.md.
+      - name: Scan OWASP ZAP baseline
+        run: pnpm --filter @collector/web test:zap
+      - name: Rapport ZAP
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-baseline
+          path: apps/web/zap-report
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Rapport Playwright (traces des échecs)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+      - name: Arrêt de la pile
+        if: always()
+        run: apps/web/e2e/stack.sh down
+
+  build:
+    name: Build
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      - name: Build de tous les paquets
+        run: pnpm build

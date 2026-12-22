@@ -1,0 +1,275 @@
+# Valeurs communes du chart collector (documentation : docs/deploiement.md).
+# Chaque environnement les complète : values-lab.yaml (k3d), values-staging.yaml,
+# values-production.yaml. Les cartes (services, env, secretEnv) fusionnent avec celles de
+# l'environnement ; les listes, elles, sont remplacées en entier.
+
+image:
+  # Images publiées par .github/workflows/images.yml : <registry>/<service>:<tag>.
+  registry: ghcr.io/joosxphh/collector-shop
+  # Étiquette commune ; vide = appVersion de Chart.yaml. En staging et en production, une
+  # étiquette immuable sha-<SHA court>, jamais une branche.
+  tag: ''
+  # Refuse toute étiquette autre que sha-<SHA court> (activé en staging et en production).
+  requireImmutableTag: false
+  pullPolicy: IfNotPresent
+# Inutile tant que les paquets GHCR sont publics.
+imagePullSecrets: []
+
+# Gateway API, contrôleur Envoy Gateway.
+gateway:
+  # Gateway (et son EnvoyProxy) créée par le chart. À false, les routes se rattachent à une
+  # Gateway existante de même nom, dans le namespace de la release.
+  create: true
+  name: collector-gateway
+  className: envoy-gateway
+  # GatewayClass : ressource de cluster, créée par le chart seulement si demandé.
+  createClass: false
+  # Nom fixe du Service du proxy Envoy (sinon nom haché par Envoy Gateway) : l'application
+  # web appelle les API par lui depuis le cluster (GATEWAY_URL).
+  serviceName: collector-gateway
+  # Annotations du Service LoadBalancer du proxy (type de répartiteur, étiquettes du cloud).
+  serviceAnnotations: {}
+  # Namespace des proxys Envoy : seule origine autorisée par les NetworkPolicy.
+  proxyNamespace: envoy-gateway-system
+  proxyReplicas: 1
+  # Noms d'hôte des routes (vide : tous).
+  hostnames: []
+  http:
+    port: 80
+  # Listener HTTPS (certificat dans un Secret du namespace de la release).
+  tls:
+    enabled: false
+    port: 443
+    secretName: ''
+  # En-têtes ajoutés par la gateway à toutes les réponses des routes du chart, fichiers
+  # statiques et API compris (scan OWASP ZAP, docs/security/zap.md). HSTS seulement avec le
+  # listener HTTPS ; les en-têtes qui trahissent le logiciel du serveur sont retirés.
+  responseHeaders:
+    set:
+      X-Content-Type-Options: nosniff
+      Cross-Origin-Resource-Policy: same-origin
+    hsts: max-age=31536000
+    remove: [server, x-powered-by]
+
+# Adresses de Keycloak : valeurs par défaut en HTTPS (nom d'hôte d'exemple). Le labo, et pour
+# l'instant staging et production, qui utilisent son Keycloak, les remplacent explicitement
+# par ses adresses HTTP dans leur fichier values : le HTTP n'est jamais hérité par défaut.
+
+# Validation des JWT Keycloak par Envoy (SecurityPolicy) sur les routes protégées.
+jwt:
+  # Émetteur attendu (claim iss), tel que le voit le navigateur.
+  issuer: https://auth.collector-shop.example/realms/collector
+  # Clés de signature, lues par Envoy depuis le cluster.
+  jwksUri: https://auth.collector-shop.example/realms/collector/protocol/openid-connect/certs
+  audiences: [collector-api]
+
+# En-têtes d'identité posés par Envoy après validation du JWT : retirés de toute requête
+# publique, pour qu'aucun client ne puisse les forger.
+identityHeaders: [x-user-id, x-user-roles, x-user-email]
+
+# Métriques Prometheus des services NestJS (paquet @collector/metrics, services.<nom>.metrics) :
+# port dédié, déclaré dans le Service mais jamais routé par la gateway, et joignable par le seul
+# Prometheus (NetworkPolicy).
+metrics:
+  port: 9464
+  # Namespace et étiquette des pods Prometheus autorisés sur ce port.
+  prometheusNamespace: monitoring
+  prometheusPodLabels:
+    app.kubernetes.io/name: prometheus
+  # ServiceMonitor (CRD de kube-prometheus-stack) : à activer là où Prometheus est installé.
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    # Étiquettes attendues par le sélecteur de Prometheus (serviceMonitorSelector).
+    labels: {}
+
+# Réglages communs à tous les services, surchargeables service par service.
+defaults:
+  # Sans autoscaling seulement ; avec, le HPA fixe le nombre de pods.
+  replicas: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+  # Avec au moins 2 pods, un drainage de nœud en laisse toujours un.
+  pdb:
+    enabled: true
+    minAvailable: 1
+  # Le HPA calcule l'utilisation CPU par rapport à requests.cpu : à fixer pour chaque service.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+      ephemeral-storage: 256Mi
+  probes:
+    # Démarrage : migrations appliquées au lancement, jusqu'à 2 minutes avant la vie.
+    startup:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 24
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 3
+  # Répartition des pods sur les nœuds (souple : un seul nœud reste possible).
+  topologySpread:
+    enabled: true
+    maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ['ALL']
+
+# Un Deployment, un Service, un HPA, un PDB et une NetworkPolicy par service ; des routes pour
+# ceux exposés par la gateway.
+#   port / portEnv : port d'écoute et variable qui le fixe ;
+#   probePath      : chemin HTTP des sondes (démarrage, vie, disponibilité) ;
+#   env            : variables en clair ;
+#   secretEnv      : variables lues dans des Secrets (jamais versionnés), par défaut le Secret
+#                    du nom du service, clé = nom de la variable ;
+#   exposure       : gateway (joignable par les seuls proxys Envoy) ou none (aucun appel entrant) ;
+#   metrics        : true pour exposer /metrics sur metrics.port (METRICS_PORT) ;
+#   routes         : routes publiques (sans JWT) et route protégée (JWT exigé) ;
+#   gatewayUrlEnv  : variable recevant l'adresse interne du proxy Envoy (web) ;
+#   writablePaths  : répertoires inscriptibles (emptyDir), le système de fichiers étant en
+#                    lecture seule ; /tmp l'est toujours.
+services:
+  catalog-service:
+    enabled: true
+    port: 3001
+    portEnv: CATALOG_SERVICE_PORT
+    metrics: true
+    probePath: /health
+    env:
+      KEYCLOAK_URL: https://auth.collector-shop.example
+      # Identifiant public du rôle vendeur, fixé dans infra/keycloak/realm-collector.json.
+      KEYCLOAK_SELLER_ROLE_ID: 7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10
+    secretEnv:
+      CATALOG_DATABASE_URL: {}
+      RABBITMQ_URL:
+        # Secret créé par le RabbitMQ Cluster Operator.
+        secretName: collector-rabbitmq-default-user
+        key: connection_string
+      # Client de service Keycloak (US-02) ; absent, POST /sellers/me répond 503.
+      KEYCLOAK_CATALOG_CLIENT_SECRET:
+        optional: true
+    exposure: gateway
+    routes:
+      public:
+        - path: /api/catalog/health
+          type: Exact
+          rewriteFullPath: /health
+        # US-03 et US-04 : catégories et catalogue publics, en lecture seule.
+        - path: /api/catalog/categories
+          method: GET
+          rewritePrefix: /categories
+        - path: /api/catalog/articles
+          method: GET
+          rewritePrefix: /articles
+      protected:
+        enabled: true
+        path: /api/catalog
+        rewritePrefix: /
+        claimToHeaders:
+          x-user-id: sub
+          x-user-roles: realm_access.roles
+        # Adresse email : non transmise à ce service, donc jamais fiable ici.
+        removeHeaders: [x-user-email]
+
+  # Ne reçoit que des messages RabbitMQ : pas de route, aucun appel entrant.
+  moderation-service:
+    enabled: true
+    port: 3002
+    portEnv: MODERATION_SERVICE_PORT
+    metrics: true
+    probePath: /health
+    env: {}
+    secretEnv:
+      MODERATION_DATABASE_URL: {}
+      RABBITMQ_URL:
+        secretName: collector-rabbitmq-default-user
+        key: connection_string
+    exposure: none
+
+  notification-service:
+    enabled: true
+    port: 3003
+    portEnv: NOTIFICATION_SERVICE_PORT
+    metrics: true
+    probePath: /health
+    env:
+      SMTP_HOST: host.k3d.internal
+      SMTP_PORT: '1026'
+    secretEnv:
+      NOTIFICATION_DATABASE_URL: {}
+      RABBITMQ_URL:
+        secretName: collector-rabbitmq-default-user
+        key: connection_string
+    exposure: gateway
+    routes:
+      public:
+        - path: /api/notification/health
+          type: Exact
+          rewriteFullPath: /health
+      protected:
+        enabled: true
+        path: /api/notification
+        rewritePrefix: /
+        # Adresse email de l'acheteur, en plus (ADR 0014).
+        claimToHeaders:
+          x-user-id: sub
+          x-user-roles: realm_access.roles
+          x-user-email: email
+        removeHeaders: []
+
+  # Application Next.js : pages publiques ; la session est gérée par l'application (ADR 0015),
+  # pas par Envoy.
+  web:
+    enabled: true
+    port: 3000
+    portEnv: PORT
+    # Fichier statique : la sonde ne dépend ni de Keycloak ni des API.
+    probePath: /robots.txt
+    env:
+      APP_URL: https://collector-shop.example
+      KEYCLOAK_ISSUER: https://auth.collector-shop.example/realms/collector
+      KEYCLOAK_INTERNAL_ISSUER: https://auth.collector-shop.example/realms/collector
+    # Variable recevant l'adresse interne du proxy Envoy, calculée par le chart à partir de
+    # gateway.serviceName et gateway.proxyNamespace (templates/deployment.yaml).
+    gatewayUrlEnv: GATEWAY_URL
+    secretEnv:
+      SESSION_SECRET: {}
+    exposure: gateway
+    # Cache de rendu de Next.js.
+    writablePaths: [/app/apps/web/.next/cache]
+    routes:
+      public:
+        - path: /
+    resources:
+      requests:
+        cpu: 100m
+        memory: 192Mi
+        ephemeral-storage: 64Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+        ephemeral-storage: 256Mi

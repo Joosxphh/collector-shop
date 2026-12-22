@@ -1,0 +1,127 @@
+name: collector-shop
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-collector}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-collector}
+      POSTGRES_DB: ${POSTGRES_DB:-collector}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-collector}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-collector}
+    ports:
+      - '127.0.0.1:${RABBITMQ_PORT:-5673}:5672'
+      - '127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15673}:15672'
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    # --import-realm importe infra/keycloak/*.json au démarrage, uniquement si le realm
+    # n'existe pas encore (stratégie IGNORE_EXISTING) : pour réimporter, supprimer le realm
+    # ou recréer la base (docker compose down -v).
+    command: start-dev --import-realm
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_pwd}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Lues par realm-collector.json à l'import : adresse de l'application web et secret du
+      # client de service qui attribue le rôle vendeur (US-02).
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      KEYCLOAK_CATALOG_CLIENT_SECRET: ${KEYCLOAK_CATALOG_CLIENT_SECRET:-catalog-service-dev}
+      KC_HEALTH_ENABLED: 'true'
+      KC_HTTP_PORT: 8080
+      # URL publique fixe : l'émetteur (iss) des jetons vaut toujours
+      # http://localhost:8180/realms/<realm>, quel que soit l'hôte utilisé pour joindre
+      # Keycloak (localhost depuis l'hôte, host.k3d.internal depuis le cluster k3d).
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      # Les endpoints « back-channel » (token, certs/JWKS…) suivent l'hôte de la requête :
+      # un appel depuis k3d obtient un jwks_uri joignable depuis k3d.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+    ports:
+      - '127.0.0.1:${KEYCLOAK_PORT:-8180}:8080'
+    volumes:
+      - ./infra/keycloak/realm-collector.json:/opt/keycloak/data/import/realm-collector.json:ro
+    healthcheck:
+      # L'image ne contient ni curl ni wget : on interroge le port de management (9000) via bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1026}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8026}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Gateway locale (Envoy), même contrat que celle du labo : l'application web n'appelle les
+  # API que par elle, avec le jeton de l'utilisateur. Les services tournent sur l'hôte.
+  gateway:
+    image: envoyproxy/envoy:v1.38.9
+    restart: unless-stopped
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    environment:
+      ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/collector
+      CATALOG_PORT: ${CATALOG_SERVICE_PORT:-3001}
+      NOTIFICATION_PORT: ${NOTIFICATION_SERVICE_PORT:-3003}
+    command:
+      - sh
+      - -c
+      - >-
+        sed -e "s|__ISSUER__|$${ISSUER}|" -e "s|__CATALOG_PORT__|$${CATALOG_PORT}|"
+        -e "s|__NOTIFICATION_PORT__|$${NOTIFICATION_PORT}|"
+        /etc/envoy/envoy.template.yaml > /tmp/envoy.yaml && exec envoy -c /tmp/envoy.yaml
+    ports:
+      - '127.0.0.1:${GATEWAY_PORT:-8088}:8080'
+    volumes:
+      - ./infra/envoy/envoy.yaml:/etc/envoy/envoy.template.yaml:ro
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

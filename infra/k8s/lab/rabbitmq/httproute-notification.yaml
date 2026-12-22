@@ -1,0 +1,53 @@
+# Routes de notification-service, sur le modèle de httproute-catalog.yaml :
+#   - notification-service-public : /api/notification/health (Exact), sans authentification ;
+#   - notification-service        : tout le reste de /api/notification, JWT exigé.
+# Le préfixe /api/notification est retiré : /api/notification/notifications -> /notifications.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: notification-service-public
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/notification/health
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /health
+        # Route publique : aucun en-tête d'identité ne doit pouvoir être forgé par le client.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
+      backendRefs:
+        - name: notification-service
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: notification-service
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/notification
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: notification-service
+          port: 80

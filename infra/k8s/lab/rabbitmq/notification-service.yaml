@@ -1,0 +1,110 @@
+# notification-service : reçoit des messages RabbitMQ, envoie des emails à Mailpit et expose son API aux
+# acheteurs par la gateway (routes : httproute-notification.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: collector
+  labels:
+    app.kubernetes.io/name: notification-service
+    app.kubernetes.io/part-of: collector-shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notification-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notification-service
+        app.kubernetes.io/part-of: collector-shop
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: notification-service
+          # Image construite localement et importée avec « k3d image import ».
+          image: collector/notification-service:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NOTIFICATION_SERVICE_PORT
+              value: '3003'
+            - name: NOTIFICATION_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: notification-service
+                  key: NOTIFICATION_DATABASE_URL
+            # Identifiants générés par l'opérateur RabbitMQ.
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: collector-rabbitmq-default-user
+                  key: connection_string
+            # Mailpit de docker compose, par le relais ouvert par install.sh.
+            - name: SMTP_HOST
+              value: host.k3d.internal
+            - name: SMTP_PORT
+              value: '1026'
+          ports:
+            - name: http
+              containerPort: 3003
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+              ephemeral-storage: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: collector
+spec:
+  selector:
+    app.kubernetes.io/name: notification-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Les en-têtes d'identité ne sont fiables que s'ils viennent d'Envoy : seuls ses proxys peuvent
+# joindre le service (voir networkpolicy-catalog.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notification-service-from-gateway-only
+  namespace: collector
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: notification-service
+  policyTypes: ['Ingress']
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: proxy
+              app.kubernetes.io/managed-by: envoy-gateway
+      ports:
+        - port: http

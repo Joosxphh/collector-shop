@@ -1,0 +1,20 @@
+# Métriques des proxys Envoy des Gateways (staging et production) : requêtes, codes de réponse
+# et durées par route (envoy_cluster_name = httproute/<namespace>/<route>/rule/<n>).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: envoy-proxies
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: collector-shop
+spec:
+  namespaceSelector:
+    matchNames: [envoy-gateway-system]
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: proxy
+      app.kubernetes.io/managed-by: envoy-gateway
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: 15s

@@ -1,0 +1,99 @@
+{{- /*
+Routes d'un service exposé :
+  - <service>-public : règles routes.public, sans authentification ; les en-têtes d'identité
+    envoyés par le client sont retirés ;
+  - <service>        : routes.protected.path (PathPrefix), JWT exigé (securitypolicy.yaml).
+Toutes les règles ajoutent les en-têtes de sécurité de gateway.responseHeaders aux réponses.
+Priorité Gateway API : une correspondance Exact, puis le préfixe le plus long, l'emportent ;
+une règle limitée à GET ne capte pas les autres méthodes, qui restent sur la route protégée.
+*/ -}}
+{{- range $name, $svc := .Values.services }}
+{{- if and $svc.enabled (eq $svc.exposure "gateway") $svc.routes }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+{{- with $svc.routes.public }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}-public
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $.Values.gateway.name }}
+  {{- with $.Values.gateway.hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range . }}
+    - matches:
+        - path:
+            type: {{ .type | default "PathPrefix" }}
+            value: {{ .path }}
+          {{- with .method }}
+          method: {{ . }}
+          {{- end }}
+      filters:
+        {{- if .rewriteFullPath }}
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: {{ .rewriteFullPath }}
+        {{- else if .rewritePrefix }}
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ .rewritePrefix }}
+        {{- end }}
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: {{ toJson $.Values.identityHeaders }}
+        {{- include "collector.responseHeaders" $ | nindent 8 }}
+      backendRefs:
+        - name: {{ $name }}
+          port: 80
+    {{- end }}
+{{- end }}
+{{- with $svc.routes.protected }}
+{{- if .enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $.Values.gateway.name }}
+  {{- with $.Values.gateway.hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .path }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ .rewritePrefix | default "/" }}
+        {{- with .removeHeaders }}
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: {{ toJson . }}
+        {{- end }}
+        {{- include "collector.responseHeaders" $ | nindent 8 }}
+      backendRefs:
+        - name: {{ $name }}
+          port: 80
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,91 @@
+# kube-prometheus-stack (Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter)
+# sur EKS, namespace monitoring ; chart et version figés dans infra/aws/up.sh. Documentation :
+# docs/observabilite.md. Dimensionné pour 2 à 4 nœuds t3.large : requêtes CPU d'environ 0,5 vCPU
+# en tout, données de Prometheus en mémoire du nœud (emptyDir), sur 2 jours.
+
+# Noms courts : kps-prometheus, kps-alertmanager, kps-grafana (release kps).
+fullnameOverride: kps
+
+# Composants gérés par AWS (plan de contrôle) ou non joignables sur EKS : ni collecte ni règles,
+# sans quoi leurs cibles seraient signalées absentes en permanence.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+    windows: false
+
+prometheus:
+  prometheusSpec:
+    # Tous les ServiceMonitor, PodMonitor et PrometheusRule du cluster, quelle que soit leur
+    # étiquette : ceux du chart collector (staging, production) et d'infra/monitoring.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 2d
+    retentionSize: 3GB
+    # Pas de volume EBS (Learner Lab) : données perdues au redémarrage du pod, sans gêne pour
+    # un environnement recréé à chaque séance.
+    storageSpec:
+      emptyDir:
+        sizeLimit: 4Gi
+    resources:
+      requests: { cpu: 200m, memory: 768Mi }
+      limits: { cpu: '1', memory: 1536Mi }
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { cpu: 100m, memory: 128Mi }
+  # Destinataires à configurer (email, Slack, etc.) : sans eux, les alertes restent visibles
+  # dans Alertmanager et Grafana, sans notification.
+
+grafana:
+  # Identifiants dans le Secret grafana-admin, généré par up.sh (jamais le mot de passe par défaut).
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Pas d'Ingress : interface joignable par port-forward seulement.
+  ingress:
+    enabled: false
+  persistence:
+    enabled: false
+  # Tableaux de bord lus dans les ConfigMap étiquetées grafana_dashboard=1 (up.sh y range
+  # infra/monitoring/dashboards/*.json).
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: '1'
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 300m, memory: 192Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 192Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 64Mi }

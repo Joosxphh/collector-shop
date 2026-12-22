@@ -1,0 +1,478 @@
+{
+  "realm": "collector",
+  "displayName": "Collector.shop",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": false,
+  "passwordPolicy": "length(12) and maxLength(128) and lowerCase(1) and upperCase(1) and digits(1) and specialChars(1) and notUsername() and notEmail()",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "adminPermissionsEnabled": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "defaultRole": {
+    "name": "default-roles-collector",
+    "description": "Rôles de tout nouveau compte (US-01)",
+    "composite": true
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "acheteur",
+        "description": "Peut consulter le catalogue et acheter des articles"
+      },
+      {
+        "id": "7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10",
+        "name": "vendeur",
+        "description": "Peut mettre des articles en vente et gérer ses propres articles"
+      },
+      {
+        "name": "admin",
+        "description": "Administration et modération de la plateforme"
+      },
+      {
+        "name": "default-roles-collector",
+        "description": "Rôles de tout nouveau compte (US-01)",
+        "composite": true,
+        "composites": {
+          "realm": ["acheteur"],
+          "client": {
+            "account": ["view-profile", "manage-account"]
+          }
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "web",
+      "name": "Application web Collector.shop",
+      "description": "Client public du serveur web : Authorization Code + PKCE S256.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "${WEB_URL:http://localhost:3000}",
+      "baseUrl": "/",
+      "redirectUris": ["${WEB_URL:http://localhost:3000}/*"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${WEB_URL:http://localhost:3000}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-collector-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "collector-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "collector-tests",
+      "name": "Tests en ligne de commande (NE PAS UTILISER EN PRODUCTION)",
+      "description": "Uniquement pour les tests et l'expérimentation : obtention de jetons par mot de passe (Resource Owner Password Credentials, déconseillé par OAuth 2.1). À supprimer de tout realm non local.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "audience-collector-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "collector-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "catalog-service",
+      "name": "catalog-service : activation du rôle vendeur (US-02)",
+      "description": "Compte de service. Seul droit d'administration : attribuer le rôle vendeur (client admin-permissions).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KEYCLOAK_CATALOG_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "kc-admin-api"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "admin-permissions",
+      "name": "Droits d'administration fins",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "fullScopeAllowed": false,
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": true,
+        "policyEnforcementMode": "ENFORCING",
+        "resources": [
+          {
+            "name": "Roles",
+            "type": "Roles",
+            "scopes": [
+              {
+                "name": "map-role-composite"
+              },
+              {
+                "name": "map-role-client-scope"
+              },
+              {
+                "name": "map-role"
+              }
+            ]
+          },
+          {
+            "name": "Groups",
+            "type": "Groups",
+            "scopes": [
+              {
+                "name": "manage-members"
+              },
+              {
+                "name": "view"
+              },
+              {
+                "name": "manage-membership-of-members"
+              },
+              {
+                "name": "manage-membership"
+              },
+              {
+                "name": "delegate-members"
+              },
+              {
+                "name": "view-members"
+              },
+              {
+                "name": "manage"
+              },
+              {
+                "name": "impersonate-members"
+              }
+            ]
+          },
+          {
+            "name": "Users",
+            "type": "Users",
+            "scopes": [
+              {
+                "name": "delegate"
+              },
+              {
+                "name": "manage-group-membership"
+              },
+              {
+                "name": "view"
+              },
+              {
+                "name": "impersonate"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "reset-password"
+              },
+              {
+                "name": "manage"
+              }
+            ]
+          },
+          {
+            "name": "Clients",
+            "type": "Clients",
+            "scopes": [
+              {
+                "name": "view"
+              },
+              {
+                "name": "map-roles-client-scope"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "manage"
+              },
+              {
+                "name": "map-roles-composite"
+              }
+            ]
+          },
+          {
+            "name": "Organizations",
+            "type": "Organizations",
+            "scopes": [
+              {
+                "name": "view"
+              },
+              {
+                "name": "manage"
+              }
+            ]
+          },
+          {
+            "name": "7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10",
+            "scopes": [
+              {
+                "name": "map-role-composite"
+              },
+              {
+                "name": "map-role-client-scope"
+              },
+              {
+                "name": "map-role"
+              }
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "name": "catalog-service",
+            "type": "user",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "users": "[\"service-account-catalog-service\"]"
+            }
+          },
+          {
+            "name": "attribuer le rôle vendeur",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Roles",
+              "resources": "[\"7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10\"]",
+              "scopes": "[\"map-role\"]",
+              "applyPolicies": "[\"catalog-service\"]"
+            },
+            "description": "Seul rôle que catalog-service peut attribuer"
+          },
+          {
+            "name": "modifier les rôles des utilisateurs",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Users",
+              "resources": "[\"Users\"]",
+              "scopes": "[\"map-roles\"]",
+              "applyPolicies": "[\"catalog-service\"]"
+            },
+            "description": "Nécessaire en plus du droit sur le rôle ; ne permet ni de lire ni de modifier un compte"
+          }
+        ],
+        "scopes": [
+          {
+            "name": "manage-group-membership"
+          },
+          {
+            "name": "map-roles-client-scope"
+          },
+          {
+            "name": "delegate-members"
+          },
+          {
+            "name": "map-role"
+          },
+          {
+            "name": "view-members"
+          },
+          {
+            "name": "reset-password"
+          },
+          {
+            "name": "manage"
+          },
+          {
+            "name": "impersonate-members"
+          },
+          {
+            "name": "manage-members"
+          },
+          {
+            "name": "delegate"
+          },
+          {
+            "name": "view"
+          },
+          {
+            "name": "manage-membership-of-members"
+          },
+          {
+            "name": "manage-membership"
+          },
+          {
+            "name": "impersonate"
+          },
+          {
+            "name": "map-role-composite"
+          },
+          {
+            "name": "map-roles"
+          },
+          {
+            "name": "map-role-client-scope"
+          },
+          {
+            "name": "map-roles-composite"
+          }
+        ],
+        "decisionStrategy": "UNANIMOUS",
+        "authorizationSchema": {
+          "resourceTypes": {
+            "Users": {
+              "type": "Users",
+              "scopes": [
+                "view",
+                "map-roles",
+                "delegate",
+                "manage",
+                "impersonate",
+                "manage-group-membership",
+                "reset-password"
+              ],
+              "scopeAliases": {
+                "manage": ["manage-members"],
+                "view": ["view-members"],
+                "manage-group-membership": ["manage-membership-of-members"],
+                "delegate": ["delegate-members"],
+                "impersonate": ["impersonate-members"]
+              },
+              "groupType": "Groups"
+            },
+            "Clients": {
+              "type": "Clients",
+              "scopes": [
+                "manage",
+                "map-roles",
+                "map-roles-client-scope",
+                "view",
+                "map-roles-composite"
+              ],
+              "scopeAliases": {}
+            },
+            "Organizations": {
+              "type": "Organizations",
+              "scopes": ["view", "manage"],
+              "scopeAliases": {}
+            },
+            "Roles": {
+              "type": "Roles",
+              "scopes": ["map-role-composite", "map-role", "map-role-client-scope"],
+              "scopeAliases": {}
+            },
+            "Groups": {
+              "type": "Groups",
+              "scopes": [
+                "manage-members",
+                "manage-membership-of-members",
+                "view-members",
+                "delegate-members",
+                "manage",
+                "view",
+                "impersonate-members",
+                "manage-membership"
+              ],
+              "scopeAliases": {}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "acheteur",
+      "email": "acheteur@collector.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Acheteuse",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"uWnaI+0BcB5S2B0J71ojVP9BlaXODL2lLVVHsTSX5gc=\",\"salt\":\"MdSWk3je0guqDnqNGouDdQ==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "realmRoles": ["default-roles-collector", "acheteur"]
+    },
+    {
+      "username": "vendeur",
+      "email": "vendeur@collector.test",
+      "emailVerified": true,
+      "firstName": "Victor",
+      "lastName": "Vendeur",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"jQV8xOpSGmle0bamQ85r1sc3v35iqKpoLkH3o093Uq4=\",\"salt\":\"i1a4MnDpuGUBvoAlLi9NAw==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "realmRoles": ["default-roles-collector", "acheteur", "vendeur"]
+    },
+    {
+      "username": "admin",
+      "email": "admin@collector.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "secretData": "{\"value\":\"YYydWmEEPcYbpgNu8NRllhA7wD+yjINUcjtatczJkCI=\",\"salt\":\"hmq86zpYvJcPtJKXHN6b2g==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+        }
+      ],
+      "realmRoles": ["admin"]
+    },
+    {
+      "username": "service-account-catalog-service",
+      "enabled": true,
+      "serviceAccountClientId": "catalog-service",
+      "realmRoles": []
+    }
+  ]
+}

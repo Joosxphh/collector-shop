@@ -1,0 +1,25 @@
+# catalog-service fait confiance aux en-têtes x-user-id / x-user-roles posés par Envoy
+# après validation du JWT. Ils ne sont fiables que si la requête vient d'Envoy : seul le
+# namespace d'Envoy Gateway (où tournent les proxys) peut joindre le service.
+# k3s applique les NetworkPolicy (contrôleur kube-router intégré).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: catalog-service-from-gateway-only
+  namespace: collector
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: catalog-service
+  policyTypes: ['Ingress']
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: proxy
+              app.kubernetes.io/managed-by: envoy-gateway
+      ports:
+        - port: http

@@ -1,0 +1,9 @@
+# Configuration de Gitleaks (job « security » de la CI) : règles par défaut, plus des
+# exceptions précises et justifiées. Ne jamais ajouter ici un vrai secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Identifiant public du rôle vendeur, fixé dans infra/keycloak/realm-collector.json (US-02) : un UUID, pas un secret."
+regexTarget = "match"
+regexes = ['''KEYCLOAK_SELLER_ROLE_ID['"]?\s*[:=]\s*['"]?7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10''']

@@ -1,0 +1,24 @@
+# Cluster RabbitMQ à 3 nœuds (RabbitMQ Cluster Operator), comme le labo COL-30
+# (infra/k8s/lab/rabbitmq/rabbitmq-cluster.yaml). L'opérateur crée le Secret
+# collector-rabbitmq-default-user, lu par les services (values.yaml du chart).
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: collector-rabbitmq
+spec:
+  replicas: 3
+  image: rabbitmq:4.4.2-management-alpine
+  persistence:
+    storageClassName: local-path
+    storage: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+  terminationGracePeriodSeconds: 60
+  rabbitmq:
+    additionalConfig: |
+      disk_free_limit.absolute = 500MB

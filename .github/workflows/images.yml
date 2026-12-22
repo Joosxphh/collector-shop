@@ -1,0 +1,191 @@
+# Publication des images des quatre applications sur GHCR (documentation : docs/deploiement.md).
+#
+# À chaque push sur develop ou main (donc après chaque fusion), pour chaque application :
+#   construction -> analyse Trivy (échec sur CRITICAL) -> publication sur GHCR.
+# Une image vulnérable n'est jamais publiée : la publication n'a lieu qu'après l'analyse.
+#
+# Images : ghcr.io/joosxphh/collector-shop/<application>, étiquetées
+#   - sha-<SHA court du commit> : immuable, c'est elle que les values Helm doivent désigner ;
+#   - <branche> (develop, main) : mobile, suit le dernier commit publié de la branche.
+#
+# Après une publication sur develop, le job staging-pr ouvre la pull request qui écrit la nouvelle
+# étiquette dans infra/helm/collector/values-image.yaml : Argo CD déploie staging une fois
+# celle-ci fusionnée, et production hérite de l'étiquette à la fusion de develop dans main
+# (ADR 0016, docs/deploiement-aws.md).
+#
+# Les actions sont figées sur un SHA de commit (version en commentaire), comme dans ci.yml.
+name: Images
+
+on:
+  push:
+    branches: [develop, main]
+    # Fusion d'une pull request de déploiement : aucun code nouveau, les images existent déjà.
+    paths-ignore:
+      - infra/helm/collector/values-image.yaml
+  workflow_dispatch:
+
+# Aucune permission par défaut : chaque job déclare les siennes.
+permissions: {}
+
+# Deux pushes rapprochés sur la même branche : le second attend la fin du premier, pour que
+# l'étiquette de branche désigne toujours le dernier commit.
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TRIVY_VERSION: 'v0.77.0'
+  REGISTRY: ghcr.io
+
+jobs:
+  publish:
+    name: Image ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Seul droit d'écriture du workflow : publier les paquets du dépôt sur GHCR.
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [catalog-service, moderation-service, notification-service, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Nom de l'image en minuscules (GHCR refuse les majuscules du propriétaire).
+      - name: Nom de l'image
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}/${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+
+      # Étiquettes sha-<court> et <branche> ; libellés OCI, dont org.opencontainers.image.source
+      # qui rattache le paquet GHCR au dépôt.
+      - name: Étiquettes et libellés
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=ref,event=branch
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Construction seule (load) : l'image reste locale jusqu'à la fin de l'analyse.
+      - name: Construction de l'image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+      - name: Trivy, image ${{ matrix.app }} (échec sur CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.name }}:${{ steps.meta.outputs.version }}
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Publication de l'image analysée, sous toutes ses étiquettes.
+      - name: Publication sur GHCR
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        # Les quatre images partagent les couches de l'image de base Node et sont publiées en
+        # même temps : GHCR répond alors parfois « unknown blob » (couche montée depuis un autre
+        # paquet pas encore finalisée). Nouvel essai après un délai croissant et décalé d'un job
+        # à l'autre ; docker push est idempotent, les couches déjà envoyées sont ignorées.
+        run: |
+          for attempt in 1 2 3 4; do
+            if docker push --all-tags "${IMAGE}"; then
+              break
+            elif ((attempt == 4)); then
+              echo "::error::Publication de ${IMAGE} impossible après ${attempt} essais"
+              exit 1
+            fi
+            delay=$((attempt * 20 + RANDOM % 15))
+            echo "::warning::Essai ${attempt} de publication en échec, nouvel essai dans ${delay} s"
+            sleep "${delay}"
+          done
+          {
+            echo "### ${IMAGE}"
+            echo
+            docker image ls "${IMAGE}" --format '- `{{.Repository}}:{{.Tag}}`'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Déploiement de staging par Git (ADR 0016) : develop est protégée, l'étiquette passe donc par
+  # une pull request, soumise aux mêmes vérifications que le code. Elle est ouverte avec le
+  # jeton DEPLOY_PR_TOKEN (jeton d'accès fin limité à ce dépôt : contents et pull-requests en
+  # écriture) : une pull request ouverte avec GITHUB_TOKEN ne déclencherait pas la CI, et le
+  # dépôt n'autorise pas GitHub Actions à en créer. Sans ce secret, le job l'indique et s'arrête.
+  staging-pr:
+    name: Pull request de déploiement de staging
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DEPLOY_PR_TOKEN: ${{ secrets.DEPLOY_PR_TOKEN }}
+    steps:
+      - name: Jeton de déploiement
+        id: token
+        run: |
+          if [[ -z "${DEPLOY_PR_TOKEN}" ]]; then
+            echo "::notice::Secret DEPLOY_PR_TOKEN absent : pull request de déploiement non ouverte (docs/deploiement-aws.md, mise à jour des images)."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Pull request vers develop
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_PR_TOKEN }}
+          FILE: infra/helm/collector/values-image.yaml
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          branch="deploy/staging-${tag}"
+          sed -i -E "s/^(  tag: ).*/\1${tag}/" "${FILE}"
+          if git diff --quiet; then
+            echo "values-image.yaml désigne déjà ${tag}"
+            exit 0
+          fi
+          # Pull requests de déploiement plus anciennes, encore ouvertes : remplacées par celle-ci.
+          gh pr list --state open --base develop --json number,headRefName \
+            -q '.[] | select(.headRefName | startswith("deploy/staging-")) | .number' |
+            while read -r number; do
+              gh pr close "${number}" --delete-branch --comment "Remplacée par le déploiement de ${tag}."
+            done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -q -am "chore(deploy): staging sur ${tag}"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${branch}"
+          gh pr create --base develop --head "${branch}" \
+            --title "chore(deploy): staging sur ${tag}" \
+            --body "Images \`${tag}\` publiées et analysées par Trivy (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Une fois fusionnée, Argo CD déploie staging ; production les recevra à la prochaine fusion de develop dans main."
+          # Fusion automatique une fois les vérifications passées, si le dépôt l'autorise.
+          gh pr merge "${branch}" --auto --squash ||
+            echo "::notice::Fusion automatique indisponible (réglage Allow auto-merge du dépôt) : fusionner la pull request à la main."

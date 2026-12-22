@@ -1,0 +1,22 @@
+# Certificat de l'adresse publique du répartiteur de charge d'un environnement, signé par
+# l'autorité du cluster (tls.yaml). Variables remplacées par up.sh (envsubst) : ENVIRONMENT
+# (staging, production, qui est aussi le namespace) et PUBLIC_HOST (nom DNS du NLB).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: collector-${ENVIRONMENT}-tls
+  # Namespace de la Gateway (le Secret doit s'y trouver).
+  namespace: ${ENVIRONMENT}
+spec:
+  # gateway.tls.secretName de values-<environnement>.yaml.
+  secretName: collector-${ENVIRONMENT}-tls
+  dnsNames:
+    - ${PUBLIC_HOST}
+  duration: 720h
+  renewBefore: 168h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: collector-ca
+    kind: ClusterIssuer

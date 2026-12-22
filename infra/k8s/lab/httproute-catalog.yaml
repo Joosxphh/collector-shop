@@ -1,0 +1,97 @@
+# HTTPRoute de catalog-service. La SecurityPolicy (JWT) ne cible que la route protégée :
+#   - catalog-service-public : /api/catalog/health (Exact) et la lecture publique du
+#     catalogue (GET /api/catalog/categories et /api/catalog/articles), sans authentification ;
+#   - catalog-service        : tout le reste de /api/catalog (PathPrefix), JWT exigé.
+# Priorité Gateway API : une correspondance Exact, puis le préfixe le plus long, l'emportent
+# sur PathPrefix /api/catalog ; une règle limitée à GET ne capte pas les autres méthodes
+# (POST /api/catalog/categories reste sur la route protégée).
+# Dans tous les cas le préfixe /api/catalog est retiré : /api/catalog/health -> /health.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: catalog-service-public
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/catalog/health
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /health
+        # Route publique : aucun en-tête d'identité ne doit pouvoir être forgé par le client.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+    # US-03 : liste des catégories, publique en lecture.
+    - matches:
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /api/catalog/categories
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /categories
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+    # US-04 : catalogue public (liste et détail des articles publiés), lecture sans compte.
+    - matches:
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /api/catalog/articles
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /articles
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-id', 'x-user-roles', 'x-user-email']
+      backendRefs:
+        - name: catalog-service
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: catalog-service
+  namespace: collector
+spec:
+  parentRefs:
+    - name: collector-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/catalog
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+        # Adresse email : non transmise à ce service, donc jamais fiable ici.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ['x-user-email']
+      backendRefs:
+        - name: catalog-service
+          port: 80
