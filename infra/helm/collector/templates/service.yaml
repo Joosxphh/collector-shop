@@ -17,5 +17,12 @@ spec:
       port: 80
       targetPort: http
       protocol: TCP
+    {{- if $svc.metrics }}
+    # Lu par Prometheus (ServiceMonitor) ; aucune route de la gateway ne le désigne.
+    - name: metrics
+      port: {{ $.Values.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
 {{- end }}
 {{- end }}

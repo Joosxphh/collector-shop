@@ -10,6 +10,7 @@ COPY apps/notification-service/package.json apps/notification-service/
 # identité), copiés en entier avant l'installation : leur script prepare les compile pendant pnpm install.
 COPY packages/contracts packages/contracts
 COPY packages/messaging packages/messaging
+COPY packages/metrics packages/metrics
 COPY packages/auth packages/auth
 RUN pnpm install --frozen-lockfile --filter @collector/notification-service...
 COPY apps/notification-service apps/notification-service

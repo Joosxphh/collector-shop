@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Crée les environnements staging et production sur EKS (AWS Academy Learner Lab) et y déploie
-# Collector.shop par Argo CD. Documentation : docs/deploiement-aws.md.
+# Collector.shop par Argo CD. Documentation : docs/deploiement-aws.md, docs/observabilite.md.
 # Idempotent : peut être relancé.
 #
 #  1. VPC et cluster EKS (Terraform, infra/terraform/aws), kubeconfig (contexte collector-eks),
 #     nombre de nœuds (NODE_COUNT) ;
 #  2. plateforme : stockage local-path, metrics-server, Envoy Gateway (et sa GatewayClass),
-#     cert-manager et son autorité auto-signée, RabbitMQ Cluster Operator, Argo CD ;
+#     cert-manager et son autorité auto-signée, RabbitMQ Cluster Operator, Argo CD,
+#     kube-prometheus-stack (tableau de bord, alertes, métriques d'Envoy) ;
 #  3. pour chaque environnement : Secrets, Gateway et son répartiteur de charge (NLB),
 #     certificat TLS de son nom DNS, PostgreSQL, RabbitMQ, Keycloak et Mailpit, puis
 #     Application Argo CD du chart collector (branche suivie, images de values-image.yaml),
@@ -33,6 +34,7 @@ RABBITMQ_OPERATOR_SHA256="3ccd8a7c8a7f319ff21c444f3599829242f3cc1c18ae2dedea170c
 LOCAL_PATH_VERSION="v0.0.39"
 LOCAL_PATH_SHA256="6e588dc255fea9799e13e5d34336fbd84fe1d9a9700acf61c6dd6138cc754103"
 ARGOCD_CHART_VERSION="10.20.13" # Argo CD v3.6.7
+KUBE_PROMETHEUS_STACK_VERSION="96.9.3"
 IMAGE_REGISTRY="ghcr.io/joosxphh/collector-shop"
 APPS=(catalog-service moderation-service notification-service web)
 
@@ -104,7 +106,7 @@ CLUSTER_NAME="$(tf output -raw cluster_name)"
 aws eks update-kubeconfig --region "${AWS_REGION}" --name "${CLUSTER_NAME}" --alias "${CONTEXT}" >/dev/null
 NODE_GROUP="$(tf output -raw node_group_name)"
 # Nœuds voulus : pas d'autoscaler de nœuds dans le Learner Lab (rôle IAM dédié impossible).
-# Les deux environnements et Argo CD demandent environ 5,5 vCPU de requêtes (docs).
+# Les deux environnements, Argo CD et la supervision demandent environ 6 vCPU (docs).
 current_nodes="$(aws eks describe-nodegroup --cluster-name "${CLUSTER_NAME}" --nodegroup-name "${NODE_GROUP}" \
   --query 'nodegroup.scalingConfig.desiredSize' --output text)"
 if ((current_nodes < NODE_COUNT)); then
@@ -187,6 +189,22 @@ helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-hel
   --version "${ARGOCD_CHART_VERSION}" --kube-context "${CONTEXT}" -n argocd --create-namespace \
   -f "${REPO_ROOT}/infra/argocd/values.yaml" --wait --timeout 10m
 k apply -f "${REPO_ROOT}/infra/argocd/project.yaml" >/dev/null
+
+log "Supervision : kube-prometheus-stack ${KUBE_PROMETHEUS_STACK_VERSION}"
+k create namespace monitoring --dry-run=client -o yaml | k apply -f - >/dev/null
+# Identifiants de Grafana, générés une fois (jamais le mot de passe par défaut du chart).
+if ! k -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+  (umask 077 && openssl rand -hex 16 | tr -d '\n' >"${TMP_DIR}/grafana-password")
+  k -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin \
+    --from-file=admin-password="${TMP_DIR}/grafana-password" >/dev/null
+fi
+helm upgrade --install kps kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
+  --version "${KUBE_PROMETHEUS_STACK_VERSION}" --kube-context "${CONTEXT}" -n monitoring \
+  -f "${REPO_ROOT}/infra/monitoring/kube-prometheus-stack-values.yaml" --wait --timeout 10m
+# Tableaux de bord versionnés, lus par le sidecar de Grafana (étiquette grafana_dashboard=1).
+k -n monitoring create configmap collector-dashboards --from-file="${REPO_ROOT}/infra/monitoring/dashboards" \
+  --dry-run=client -o yaml | k label --local -f - grafana_dashboard=1 -o yaml | k apply -f - >/dev/null
+k apply -f "${REPO_ROOT}/infra/monitoring/podmonitor-envoy.yaml" -f "${REPO_ROOT}/infra/monitoring/alerts.yaml" >/dev/null
 
 # Volumes local-path dont le nœud n'existe plus (nœuds remplacés après un redémarrage de la
 # session du Learner Lab) : leurs données ont disparu avec le disque du nœud, et les pods qui
@@ -350,6 +368,7 @@ deploy_environment() {
   check "GET / (application web)" 200 "$(eventually 200 /)"
   check "GET /api/notification/notifications sans jeton" 401 "$(eventually 401 /api/notification/notifications)"
   check "GET /keycloak/realms/collector (Keycloak)" 200 "$(eventually 200 /keycloak/realms/collector)"
+  check "GET /metrics par la gateway (non routé)" 404 "$(eventually 404 /metrics)"
   k -n "${NS}" get deploy,hpa
 }
 
@@ -368,6 +387,10 @@ cat <<TXT
   - Argo CD : kubectl --context ${CONTEXT} -n argocd port-forward svc/argocd-server 8443:443
       puis https://localhost:8443, utilisateur admin, mot de passe :
       kubectl --context ${CONTEXT} -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+  - Grafana : kubectl --context ${CONTEXT} -n monitoring port-forward svc/kps-grafana 3000:80
+      puis http://localhost:3000, utilisateur admin, mot de passe :
+      kubectl --context ${CONTEXT} -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+  - test de charge depuis le cluster : infra/aws/load-test.sh staging
   - tests : BASE_URL=<adresse>/api/catalog KEYCLOAK_URL=<adresse>/keycloak \\
       CURL_CA_BUNDLE=${GEN_DIR}/ca.crt NS=<environnement> KUBE_CONTEXT=${CONTEXT} \\
       KEYCLOAK_ADMIN_PASSWORD=\$(kubectl --context ${CONTEXT} -n <environnement> get secret platform-credentials -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d) \\

@@ -58,6 +58,10 @@ spec:
           env:
             - name: {{ $svc.portEnv }}
               value: {{ $svc.port | quote }}
+            {{- if $svc.metrics }}
+            - name: METRICS_PORT
+              value: {{ $.Values.metrics.port | quote }}
+            {{- end }}
             {{- with $svc.gatewayUrlEnv }}
             # Proxy Envoy joint par son Service ClusterIP : le trafic ne quitte pas le cluster et
             # le TLS est terminé par le listener HTTPS de la Gateway pour les clients externes.
@@ -83,6 +87,11 @@ spec:
             - name: http
               containerPort: {{ $svc.port }}
               protocol: TCP
+            {{- if $svc.metrics }}
+            - name: metrics
+              containerPort: {{ $.Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
           # Démarrage (migrations) : la sonde de vie n'agit qu'une fois celle-ci réussie.
           startupProbe:
             httpGet:

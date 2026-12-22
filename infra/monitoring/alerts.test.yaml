@@ -1,0 +1,96 @@
+# Tests de l'alerte CollectorLatenceOuErreurs (promtool test rules), lancés sur les règles de
+# alerts.yaml (spec, extraite en collector-slo.rules.yaml) : voir docs/observabilite.md.
+rule_files:
+  - collector-slo.rules.yaml
+evaluation_interval: 1m
+tests:
+  # catalog-service : 10 requêtes/s, toutes entre 0,3 et 0,5 s ; notification-service : rapide
+  # mais 5 % d'erreurs ; moderation-service : lent mais trop peu de trafic ; web (Envoy) : rapide.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="catalog-service",route="/articles",status_code="200",le="0.3"}'
+        values: '0+0x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="catalog-service",route="/articles",status_code="200",le="0.5"}'
+        values: '0+600x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="catalog-service",route="/articles",status_code="200",le="+Inf"}'
+        values: '0+600x20'
+      - series: 'http_server_request_duration_seconds_count{namespace="staging",service="catalog-service",route="/articles",status_code="200"}'
+        values: '0+600x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="catalog-service",route="/health",status_code="200",le="0.3"}'
+        values: '0+6000x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="catalog-service",route="/health",status_code="200",le="+Inf"}'
+        values: '0+6000x20'
+      - series: 'http_server_request_duration_seconds_count{namespace="staging",service="catalog-service",route="/health",status_code="200"}'
+        values: '0+6000x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="notification-service",route="/notifications",status_code="200",le="0.05"}'
+        values: '0+570x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="notification-service",route="/notifications",status_code="200",le="+Inf"}'
+        values: '0+570x20'
+      - series: 'http_server_request_duration_seconds_count{namespace="staging",service="notification-service",route="/notifications",status_code="200"}'
+        values: '0+570x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="notification-service",route="/notifications",status_code="503",le="0.05"}'
+        values: '0+30x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="notification-service",route="/notifications",status_code="503",le="+Inf"}'
+        values: '0+30x20'
+      - series: 'http_server_request_duration_seconds_count{namespace="staging",service="notification-service",route="/notifications",status_code="503"}'
+        values: '0+30x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="moderation-service",route="/x",status_code="200",le="0.5"}'
+        values: '0+3x20'
+      - series: 'http_server_request_duration_seconds_bucket{namespace="staging",service="moderation-service",route="/x",status_code="200",le="+Inf"}'
+        values: '0+3x20'
+      - series: 'http_server_request_duration_seconds_count{namespace="staging",service="moderation-service",route="/x",status_code="200"}'
+        values: '0+3x20'
+      - series: 'envoy_cluster_upstream_rq_time_bucket{namespace="envoy-gateway-system",envoy_cluster_name="httproute/production/web-public/rule/0",le="100"}'
+        values: '0+1200x20'
+      - series: 'envoy_cluster_upstream_rq_time_bucket{namespace="envoy-gateway-system",envoy_cluster_name="httproute/production/web-public/rule/0",le="+Inf"}'
+        values: '0+1200x20'
+      - series: 'envoy_cluster_upstream_rq_time_count{namespace="envoy-gateway-system",envoy_cluster_name="httproute/production/web-public/rule/0"}'
+        values: '0+1200x20'
+      - series: 'envoy_cluster_upstream_rq_xx{namespace="envoy-gateway-system",envoy_cluster_name="httproute/production/web-public/rule/0",envoy_response_code_class="2"}'
+        values: '0+1200x20'
+    promql_expr_test:
+      - expr: collector:request_duration_seconds:p95_5m{source="service",service="catalog-service"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'collector:request_duration_seconds:p95_5m{namespace="staging",service="catalog-service",source="service"}'
+            value: 0.49
+      - expr: collector:request_errors:ratio_5m{source="service"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'collector:request_errors:ratio_5m{namespace="staging",service="notification-service",source="service"}'
+            value: 0.05
+      - expr: collector:requests:rate5m{source="gateway"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'collector:requests:rate5m{namespace="production",service="web",source="gateway"}'
+            value: 20
+    alert_rule_test:
+      # 4 minutes au-dessus du seuil : pas encore d'alerte (for: 5m, et 5 minutes de fenêtre).
+      - eval_time: 4m
+        alertname: CollectorLatenceOuErreurs
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: CollectorLatenceOuErreurs
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: staging
+              service: catalog-service
+              source: service
+              condition: latence p95 > 300 ms
+            exp_annotations:
+              summary: 'catalog-service (staging) : latence p95 > 300 ms'
+              description: >-
+                latence p95 > 300 ms depuis 5 minutes pour catalog-service dans staging, mesuré
+                par service (valeur 490m). Tableau de bord Grafana « Collector.shop, services ».
+          - exp_labels:
+              severity: warning
+              namespace: staging
+              service: notification-service
+              source: service
+              condition: erreurs > 1 %
+            exp_annotations:
+              summary: 'notification-service (staging) : erreurs > 1 %'
+              description: >-
+                erreurs > 1 % depuis 5 minutes pour notification-service dans staging, mesuré
+                par service (valeur 50m). Tableau de bord Grafana « Collector.shop, services ».
