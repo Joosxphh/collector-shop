@@ -93,20 +93,23 @@ Routes exposées par la Gateway `collector-gateway` :
 | `/api/notification/…`                                                  | notification-service | JWT                             |
 | `/` (tout le reste)                                                    | web                  | session de l'application (OIDC) |
 
-Le chart crée aussi la `Gateway` et son `EnvoyProxy` (`gateway.create`). L'`EnvoyProxy` donne au Service du proxy un nom fixe (`gateway.serviceName`) : `web` appelle les API par lui depuis le cluster (`GATEWAY_URL`), comme le navigateur. La `GatewayClass`, ressource de cluster, n'est créée que si `gateway.createClass: true` (dans le labo, `setup.sh` la crée).
+Le chart crée aussi la `Gateway` et son `EnvoyProxy` (`gateway.create`). L'`EnvoyProxy` donne au Service du proxy un nom fixe (`gateway.serviceName`) : `web` appelle les API par lui depuis le cluster, comme le navigateur. Le chart calcule cette adresse (`GATEWAY_URL`, `http://<gateway.serviceName>.<gateway.proxyNamespace>.svc.cluster.local`) : en HTTP, car le trafic ne quitte pas le cluster et le TLS des clients externes est terminé par le listener HTTPS de la Gateway. C'est la seule URL en clair des valeurs par défaut, marquée `NOSONAR` avec cette justification. La `GatewayClass`, ressource de cluster, n'est créée que si `gateway.createClass: true` (dans le labo, `setup.sh` la crée).
 
 ### Fichiers values
 
 Les cartes (`services`, `env`, `secretEnv`) fusionnent avec `values.yaml` ; une section de réglages définie pour un service (`resources`, `autoscaling`, `probes`, etc.) remplace celle de `defaults` en entier.
 
-| Réglage              | Labo (`values-lab.yaml`)                            | Staging                                   | Production                                |
-| -------------------- | --------------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
-| Images               | `collector/<service>:dev`, importées (`Never`)      | `ghcr.io/joosxphh/collector-shop/…`       | `ghcr.io/joosxphh/collector-shop/…`       |
-| Étiquette            | `dev`                                               | `sha-<court>` imposée (`--set image.tag`) | `sha-<court>` imposée (`--set image.tag`) |
-| Proxys Envoy         | 1                                                   | 2                                         | 2                                         |
-| Ressources           | communes                                            | communes                                  | doublées                                  |
-| Noms d'hôte          | tous (`localhost:8080`)                             | `staging.collector-shop.example`          | `collector-shop.example`                  |
-| Base catalog-service | Secret `catalog-service-lab` (base `collector_lab`) | Secret `catalog-service`                  | Secret `catalog-service`                  |
+| Réglage              | Labo (`values-lab.yaml`)                                     | Staging                                   | Production                                |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------- | ----------------------------------------- |
+| Images               | `collector/<service>:dev`, importées (`Never`)               | `ghcr.io/joosxphh/collector-shop/…`       | `ghcr.io/joosxphh/collector-shop/…`       |
+| Étiquette            | `dev`                                                        | `sha-<court>` imposée (`--set image.tag`) | `sha-<court>` imposée (`--set image.tag`) |
+| Proxys Envoy         | 1                                                            | 2                                         | 2                                         |
+| Ressources           | communes                                                     | communes                                  | doublées                                  |
+| Noms d'hôte          | tous (`localhost:8080`)                                      | `staging.collector-shop.example`          | `collector-shop.example`                  |
+| Base catalog-service | Secret `catalog-service-lab` (base `collector_lab`)          | Secret `catalog-service`                  | Secret `catalog-service`                  |
+| Keycloak             | HTTP, docker compose (`localhost:8180`, `host.k3d.internal`) | celui du labo, HTTP, provisoire           | celui du labo, HTTP, provisoire           |
+
+Les adresses de Keycloak et de l'application ont des valeurs par défaut en HTTPS (`https://auth.collector-shop.example`, `https://collector-shop.example`) : un nouvel environnement n'hérite jamais d'une adresse en clair. Le labo, et pour l'instant staging et production, qui utilisent le Keycloak du labo, les remplacent explicitement par ses adresses HTTP dans leur fichier values, chacune commentée (`NOSONAR`, risque accepté et provisoire).
 
 Avec `image.requireImmutableTag: true` (staging, production), le rendu échoue sur toute étiquette autre que `sha-<SHA court>` : une étiquette de branche désigne une image différente d'un jour à l'autre, et un retour arrière deviendrait impossible à tracer.
 

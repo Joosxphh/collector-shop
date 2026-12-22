@@ -90,8 +90,8 @@ GATEWAY_URL="http://${ENVOY_SVC}.${NS_GW}/api/catalog/categories/${CATEGORY_ID}"
 TOKEN="$("${REPO_ROOT}/infra/keycloak/get-token.sh" admin)"
 
 echo "Envoy : ${ENVOY_SVC} ; ${REQUESTS} requêtes x ${ROUNDS} séries, keep-alive, après ${WARMUP} de préchauffage"
-measure "A direct" "${DIRECT_URL}" "${IDENTITY[@]}"
-measure "C gw+JWT" "${GATEWAY_URL}" -H "Authorization: Bearer ${TOKEN}"
+measure "A direct" "${DIRECT_URL}" "${IDENTITY[@]}" # NOSONAR labo sans TLS
+measure "C gw+JWT" "${GATEWAY_URL}" -H "Authorization: Bearer ${TOKEN}" # NOSONAR labo sans TLS
 
 kubectl delete -f "${SCRIPT_DIR}/securitypolicy-catalog.yaml" >/dev/null
 # Attendre que la route ne soit plus protégée (200 sans jeton).
@@ -99,4 +99,4 @@ for _ in $(seq 1 30); do
   [[ "$(series 1 "${GATEWAY_URL}" "${IDENTITY[@]}" | cut -d' ' -f1)" == "200" ]] && break # NOSONAR labo sans TLS
   sleep 1
 done
-measure "B gateway" "${GATEWAY_URL}" "${IDENTITY[@]}"
+measure "B gateway" "${GATEWAY_URL}" "${IDENTITY[@]}" # NOSONAR labo sans TLS

@@ -12,6 +12,13 @@ gateway:
   # Le port 80 du proxy est publié sur l'hôte en 127.0.0.1:8080 par k3d.
   serviceName: collector-gateway
 
+# Keycloak de docker compose. Émetteur : adresse vue du navigateur (KC_HOSTNAME) ; JWKS et API
+# d'administration : adresses vues du cluster, par le relais host.k3d.internal. Poste de
+# développement, sans TLS : risque accepté pour le labo.
+jwt:
+  issuer: http://localhost:8180/realms/collector
+  jwksUri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR labo sans TLS
+
 defaults:
   autoscaling:
     enabled: true
@@ -25,7 +32,14 @@ defaults:
 
 services:
   catalog-service:
+    env:
+      KEYCLOAK_URL: http://host.k3d.internal:8180 # NOSONAR labo sans TLS
     secretEnv:
       # Base collector_lab (créée par deploy-lab.sh), distincte de la base de développement.
       CATALOG_DATABASE_URL:
         secretName: catalog-service-lab
+  web:
+    env:
+      APP_URL: http://localhost:8080
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/collector
+      KEYCLOAK_INTERNAL_ISSUER: http://host.k3d.internal:8180/realms/collector # NOSONAR labo sans TLS

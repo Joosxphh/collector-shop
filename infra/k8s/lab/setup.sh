@@ -135,8 +135,9 @@ log "Vérification : Keycloak joignable depuis le cluster (host.k3d.internal:${K
 # Pas de « kubectl run -i » : si le conteneur se termine avant que kubectl s'y attache,
 # la sortie est perdue. On attend la fin du pod puis on lit ses journaux.
 kubectl delete pod keycloak-check --ignore-not-found >/dev/null
-kubectl run keycloak-check --restart=Never --image=curlimages/curl:8.17.0 -- \
-  curl -sf -m 5 "http://host.k3d.internal:${KEYCLOAK_PORT}/realms/collector/.well-known/openid-configuration" >/dev/null
+# Relais du poste de développement, sans TLS : URL http marquées NOSONAR pour cette raison.
+KEYCLOAK_CHECK_URL="http://host.k3d.internal:${KEYCLOAK_PORT}/realms/collector/.well-known/openid-configuration" # NOSONAR labo sans TLS
+kubectl run keycloak-check --restart=Never --image=curlimages/curl:8.17.0 -- curl -sf -m 5 "${KEYCLOAK_CHECK_URL}" >/dev/null # NOSONAR labo sans TLS
 kubectl wait pod/keycloak-check --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s >/dev/null 2>&1 || true
 issuer="$(kubectl logs keycloak-check 2>/dev/null | grep -o '"issuer":"[^"]*"' || true)"
 kubectl delete pod keycloak-check --wait=false >/dev/null

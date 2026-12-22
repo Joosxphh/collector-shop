@@ -2,12 +2,18 @@
 # sha-<SHA court> imposée), plus de ressources par pod et deux proxys Envoy :
 #   helm upgrade --install collector infra/helm/collector -n collector \
 #     -f infra/helm/collector/values-production.yaml --set image.tag=sha-<SHA court de main>
-# PostgreSQL, RabbitMQ et Keycloak : ceux du labo pour l'instant (valeurs communes de
-# values.yaml) ; les Secrets de connexion sont créés hors du dépôt.
+# PostgreSQL, RabbitMQ et Keycloak : ceux du labo pour l'instant (adresses de Keycloak
+# ci-dessous) ; les Secrets de connexion sont créés hors du dépôt.
 image:
   registry: ghcr.io/joosxphh/collector-shop
   requireImmutableTag: true
   pullPolicy: IfNotPresent
+
+# Keycloak du labo, sans TLS, provisoire : à remplacer par l'adresse HTTPS du Keycloak de
+# l'environnement (les valeurs par défaut de values.yaml en donnent la forme).
+jwt:
+  issuer: http://localhost:8180/realms/collector
+  jwksUri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR Keycloak du labo, provisoire
 
 gateway:
   serviceName: collector-gateway-production
@@ -30,10 +36,15 @@ defaults:
       ephemeral-storage: 256Mi
 
 services:
+  catalog-service:
+    env:
+      KEYCLOAK_URL: http://host.k3d.internal:8180 # NOSONAR Keycloak du labo, provisoire
   web:
     env:
-      APP_URL: http://collector-shop.example
-      GATEWAY_URL: http://collector-gateway-production.envoy-gateway-system.svc.cluster.local
+      # HTTP tant que le listener HTTPS n'est pas activé (gateway.tls).
+      APP_URL: http://collector-shop.example # NOSONAR TLS à activer avec le certificat du nom d'hôte
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/collector
+      KEYCLOAK_INTERNAL_ISSUER: http://host.k3d.internal:8180/realms/collector # NOSONAR Keycloak du labo, provisoire
     resources:
       requests:
         cpu: 200m

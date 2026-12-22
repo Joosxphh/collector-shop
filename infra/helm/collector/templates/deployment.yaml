@@ -58,6 +58,12 @@ spec:
           env:
             - name: {{ $svc.portEnv }}
               value: {{ $svc.port | quote }}
+            {{- with $svc.gatewayUrlEnv }}
+            # Proxy Envoy joint par son Service ClusterIP : le trafic ne quitte pas le cluster et
+            # le TLS est terminé par le listener HTTPS de la Gateway pour les clients externes.
+            - name: {{ . }}
+              value: {{ printf "http://%s.%s.svc.cluster.local" $.Values.gateway.serviceName $.Values.gateway.proxyNamespace | quote }} # NOSONAR trafic interne au cluster, voir le commentaire ci-dessus
+            {{- end }}
             {{- range $key, $value := $svc.env }}
             - name: {{ $key }}
               value: {{ $value | quote }}

@@ -40,12 +40,16 @@ gateway:
     port: 443
     secretName: ''
 
+# Adresses de Keycloak : valeurs par défaut en HTTPS (nom d'hôte d'exemple). Le labo, et pour
+# l'instant staging et production, qui utilisent son Keycloak, les remplacent explicitement
+# par ses adresses HTTP dans leur fichier values : le HTTP n'est jamais hérité par défaut.
+
 # Validation des JWT Keycloak par Envoy (SecurityPolicy) sur les routes protégées.
 jwt:
   # Émetteur attendu (claim iss), tel que le voit le navigateur.
-  issuer: http://localhost:8180/realms/collector
+  issuer: https://auth.collector-shop.example/realms/collector
   # Clés de signature, lues par Envoy depuis le cluster.
-  jwksUri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR labo sans TLS
+  jwksUri: https://auth.collector-shop.example/realms/collector/protocol/openid-connect/certs
   audiences: [collector-api]
 
 # En-têtes d'identité posés par Envoy après validation du JWT : retirés de toute requête
@@ -117,6 +121,7 @@ defaults:
 #                    du nom du service, clé = nom de la variable ;
 #   exposure       : gateway (joignable par les seuls proxys Envoy) ou none (aucun appel entrant) ;
 #   routes         : routes publiques (sans JWT) et route protégée (JWT exigé) ;
+#   gatewayUrlEnv  : variable recevant l'adresse interne du proxy Envoy (web) ;
 #   writablePaths  : répertoires inscriptibles (emptyDir), le système de fichiers étant en
 #                    lecture seule ; /tmp l'est toujours.
 services:
@@ -126,7 +131,7 @@ services:
     portEnv: CATALOG_SERVICE_PORT
     probePath: /health
     env:
-      KEYCLOAK_URL: http://host.k3d.internal:8180 # NOSONAR labo sans TLS
+      KEYCLOAK_URL: https://auth.collector-shop.example
       # Identifiant public du rôle vendeur, fixé dans infra/keycloak/realm-collector.json.
       KEYCLOAK_SELLER_ROLE_ID: 7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10
     secretEnv:
@@ -214,11 +219,12 @@ services:
     # Fichier statique : la sonde ne dépend ni de Keycloak ni des API.
     probePath: /robots.txt
     env:
-      APP_URL: http://localhost:8080
-      # Service du proxy Envoy (gateway.serviceName), joint depuis le cluster.
-      GATEWAY_URL: http://collector-gateway.envoy-gateway-system.svc.cluster.local
-      KEYCLOAK_ISSUER: http://localhost:8180/realms/collector
-      KEYCLOAK_INTERNAL_ISSUER: http://host.k3d.internal:8180/realms/collector # NOSONAR labo sans TLS
+      APP_URL: https://collector-shop.example
+      KEYCLOAK_ISSUER: https://auth.collector-shop.example/realms/collector
+      KEYCLOAK_INTERNAL_ISSUER: https://auth.collector-shop.example/realms/collector
+    # Variable recevant l'adresse interne du proxy Envoy, calculée par le chart à partir de
+    # gateway.serviceName et gateway.proxyNamespace (templates/deployment.yaml).
+    gatewayUrlEnv: GATEWAY_URL
     secretEnv:
       SESSION_SECRET: {}
     exposure: gateway
