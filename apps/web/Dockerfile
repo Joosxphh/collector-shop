@@ -24,6 +24,9 @@ RUN apk upgrade --no-cache \
 # Serveur autonome (output: 'standalone') : seulement les fichiers nécessaires à l'exécution.
 COPY --from=build --chown=1000:1000 /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=1000:1000 /repo/apps/web/.next/static ./apps/web/.next/static
+# Fichiers statiques (robots.txt, cible du HEALTHCHECK et des sondes Kubernetes) : le serveur
+# autonome ne les copie pas de lui-même.
+COPY --from=build --chown=1000:1000 /repo/apps/web/public ./apps/web/public
 # UID numérique : requis pour que runAsNonRoot puisse être vérifié par le kubelet.
 USER 1000:1000
 EXPOSE 3000

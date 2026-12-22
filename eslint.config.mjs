@@ -32,6 +32,13 @@ export default tseslint.config(
     },
   },
   {
+    // Scripts k6 : exécutés par k6 (modules k6/*), pas par Node.
+    files: ['tests/load/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' },
+    },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     plugins: { '@next/next': nextPlugin },
     languageOptions: {

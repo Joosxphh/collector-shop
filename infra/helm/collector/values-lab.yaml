@@ -1,0 +1,31 @@
+# Labo k3d collector-lab (infra/k8s/lab) : déployé par infra/helm/deploy-lab.sh.
+# Images construites sur le poste et importées dans le cluster (k3d image import) ; PostgreSQL,
+# Keycloak et Mailpit de docker compose (joints par host.k3d.internal), RabbitMQ du Cluster
+# Operator (infra/k8s/lab/rabbitmq).
+image:
+  registry: collector
+  tag: dev
+  # Jamais téléchargée : une image absente du nœud est une erreur d'import, visible tout de suite.
+  pullPolicy: Never
+
+gateway:
+  # Le port 80 du proxy est publié sur l'hôte en 127.0.0.1:8080 par k3d.
+  serviceName: collector-gateway
+
+defaults:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+    # Réduction après 1 minute sous la cible (5 par défaut) : démonstration plus rapide.
+    behavior:
+      scaleDown:
+        stabilizationWindowSeconds: 60
+
+services:
+  catalog-service:
+    secretEnv:
+      # Base collector_lab (créée par deploy-lab.sh), distincte de la base de développement.
+      CATALOG_DATABASE_URL:
+        secretName: catalog-service-lab

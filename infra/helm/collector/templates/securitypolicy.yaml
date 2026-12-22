@@ -1,0 +1,40 @@
+{{- /*
+Validation des JWT Keycloak sur la route protégée de chaque service exposé. Un jeton absent,
+mal formé, expiré, mal signé, d'un autre émetteur ou d'une autre audience est rejeté par
+Envoy (401) avant d'atteindre le service. Envoy remplace tout en-tête de claimToHeaders
+envoyé par le client, ou le retire si le claim est absent du jeton.
+*/ -}}
+{{- range $name, $svc := .Values.services }}
+{{- if and $svc.enabled (eq $svc.exposure "gateway") $svc.routes }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+{{- with $svc.routes.protected }}
+{{- if .enabled }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ $name }}-jwt
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ $name }}
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: {{ $.Values.jwt.issuer }}
+        audiences:
+          {{- toYaml $.Values.jwt.audiences | nindent 10 }}
+        remoteJWKS:
+          uri: {{ $.Values.jwt.jwksUri }}
+        claimToHeaders:
+          {{- range $header, $claim := .claimToHeaders }}
+          - header: {{ $header }}
+            claim: {{ $claim }}
+          {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -3,3 +3,5 @@ dist
 coverage
 .next
 pnpm-lock.yaml
+# Templates Helm : YAML entrecoupé de directives Go, illisible par Prettier
+infra/helm/*/templates

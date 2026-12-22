@@ -1,0 +1,45 @@
+# Production : suit main. Mêmes règles que staging (images GHCR publiques, étiquette
+# sha-<SHA court> imposée), plus de ressources par pod et deux proxys Envoy :
+#   helm upgrade --install collector infra/helm/collector -n collector \
+#     -f infra/helm/collector/values-production.yaml --set image.tag=sha-<SHA court de main>
+# PostgreSQL, RabbitMQ et Keycloak : ceux du labo pour l'instant (valeurs communes de
+# values.yaml) ; les Secrets de connexion sont créés hors du dépôt.
+image:
+  registry: ghcr.io/joosxphh/collector-shop
+  requireImmutableTag: true
+  pullPolicy: IfNotPresent
+
+gateway:
+  serviceName: collector-gateway-production
+  proxyReplicas: 2
+  hostnames: [collector-shop.example]
+  # À activer avec le certificat du nom d'hôte (Secret TLS du namespace).
+  tls:
+    enabled: false
+    secretName: collector-production-tls
+
+defaults:
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+      ephemeral-storage: 256Mi
+
+services:
+  web:
+    env:
+      APP_URL: http://collector-shop.example
+      GATEWAY_URL: http://collector-gateway-production.envoy-gateway-system.svc.cluster.local
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+        ephemeral-storage: 64Mi
+      limits:
+        cpu: '1'
+        memory: 512Mi
+        ephemeral-storage: 256Mi

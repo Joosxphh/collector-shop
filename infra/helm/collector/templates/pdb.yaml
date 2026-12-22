@@ -1,0 +1,22 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.enabled }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+{{- $pdb := include "collector.setting" (dict "root" $ "svc" $svc "key" "pdb") | fromYaml }}
+{{- if $pdb.enabled }}
+---
+# Interruptions volontaires (drainage d'un nœud, mise à jour du cluster) : il reste toujours
+# minAvailable pods prêts.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: {{ $pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "collector.selectorLabels" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}
