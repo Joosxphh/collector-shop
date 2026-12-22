@@ -96,13 +96,18 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
           resources:
-            requests: { cpu: 250m, memory: 512Mi }
-            limits: { cpu: '1', memory: 1Gi }
+            requests: { cpu: 250m, memory: 512Mi, ephemeral-storage: 64Mi }
+            limits: { cpu: '1', memory: 1Gi, ephemeral-storage: 512Mi }
+          # Système de fichiers en lecture seule : seuls les données, le socket et /tmp sont
+          # inscriptibles.
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ['ALL']
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             - name: data
               mountPath: /var/lib/postgresql/data
             - name: init
@@ -117,6 +122,9 @@ spec:
             defaultMode: 0555
         - name: run
           emptyDir: {}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
   volumeClaimTemplates:
     - metadata:
         name: data

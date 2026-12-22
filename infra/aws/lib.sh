@@ -14,6 +14,16 @@ RELEASE="collector"
 GATEWAY_SERVICE="collector-gateway-staging"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
+# API du cluster joignable depuis la seule adresse IPv4 publique de ce poste (relevée à chaque
+# exécution ; ADMIN_CIDRS pour une autre liste, au format JSON).
+if [[ -z "${TF_VAR_admin_cidrs:-}" ]]; then
+  if [[ -n "${ADMIN_CIDRS:-}" ]]; then
+    TF_VAR_admin_cidrs="${ADMIN_CIDRS}"
+  else
+    TF_VAR_admin_cidrs="$(printf '["%s/32"]' "$(curl -fsS -m 10 https://checkip.amazonaws.com | tr -d '[:space:]')")"
+  fi
+  export TF_VAR_admin_cidrs
+fi
 
 log() { printf '\n==> %s\n' "$*"; return 0; }
 fail() { echo "ERREUR : $*" >&2; exit 1; }

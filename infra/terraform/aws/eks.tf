@@ -18,7 +18,10 @@ resource "aws_eks_cluster" "this" {
   role_arn = local.cluster_role_arn
 
   vpc_config {
-    subnet_ids              = aws_subnet.public[*].id
+    subnet_ids = aws_subnet.public[*].id
+    # API publique, limitée aux adresses de admin_cidrs : sans VPN ni bastion (budget du
+    # Learner Lab), le poste de l'opérateur et up.sh n'ont pas d'autre accès au cluster.
+    #trivy:ignore:AWS-0040
     endpoint_public_access  = true
     endpoint_private_access = true
     public_access_cidrs     = var.admin_cidrs
@@ -51,7 +54,7 @@ data "aws_eks_addon_version" "this" {
   for_each = toset(concat(["vpc-cni", "kube-proxy", "coredns"], var.enable_ebs_csi ? ["aws-ebs-csi-driver"] : []))
 
   addon_name         = each.key
-  kubernetes_version = aws_eks_cluster.this.version
+  kubernetes_version = var.kubernetes_version
 }
 
 # Réseau des pods et application des NetworkPolicy (agent eBPF du VPC CNI) : sans
@@ -77,7 +80,10 @@ resource "aws_eks_addon" "kube_proxy" {
 
 # Nœuds : étiquettes sur les instances et leurs disques (le node group ne les propage pas),
 # IMDSv2 obligatoire.
-resource "aws_launch_template" "node" {
+# Adresse IPv4 publique des nœuds (sous-réseaux publics) : sans NAT Gateway, c'est leur seul
+# accès sortant (images GHCR, API EKS). Rien n'entre sans y être autorisé par le groupe de
+# sécurité du cluster (trafic du cluster et du répartiteur de charge uniquement).
+resource "aws_launch_template" "node" { # NOSONAR adresse publique requise sans NAT Gateway, entrées filtrées par le groupe de sécurité
   name_prefix = "${var.name}-node-"
 
   block_device_mappings {

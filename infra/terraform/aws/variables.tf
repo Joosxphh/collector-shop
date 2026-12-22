@@ -75,7 +75,14 @@ variable "enable_ebs_csi" {
 }
 
 variable "admin_cidrs" {
-  description = "Adresses autorisées à joindre l'API publique du cluster."
+  description = <<-EOT
+    Adresses autorisées à joindre l'API publique du cluster : celle du poste de l'opérateur
+    (infra/aws/lib.sh la relève et la passe en TF_VAR_admin_cidrs). Jamais 0.0.0.0/0.
+  EOT
   type        = list(string)
-  default     = ["0.0.0.0/0"]
+
+  validation {
+    condition     = length(var.admin_cidrs) > 0 && !contains(var.admin_cidrs, "0.0.0.0/0")
+    error_message = "admin_cidrs doit lister des adresses précises (par exemple 203.0.113.7/32), pas 0.0.0.0/0."
+  }
 }

@@ -234,7 +234,7 @@ control="$(direct_call envoy-gateway-system \
 # Tout autre pod est refusé, sans réponse HTTP : kube-router (k3s) rejette la connexion
 # (curl sort en 7), l'agent du VPC CNI (EKS) ignore les paquets (délai dépassé, 28).
 attacker="$(direct_call default)"
-if [ "${control%% *}" != "000" ] && [[ "${attacker}" =~ ^000\ (7|28)$ ]]; then
+if [[ "${control%% *}" != "000" && "${attacker}" =~ ^000\ (7|28)$ ]]; then
   passed=$((passed + 1))
   printf '  OK    %-58s témoin %s, autre pod refusé\n' "accès direct réservé aux proxys Envoy" "${control%% *}"
 else
