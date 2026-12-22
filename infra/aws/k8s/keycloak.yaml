@@ -1,4 +1,4 @@
-# Keycloak de staging, publié par la Gateway sous https://<hôte>/keycloak (KC_HTTP_RELATIVE_PATH) :
+# Keycloak d'un environnement (namespace staging ou production), publié par la Gateway sous https://<hôte>/keycloak (KC_HTTP_RELATIVE_PATH) :
 # pas sous /auth, préfixe des routes de connexion de l'application web (/auth/login, etc.).
 # Variables ${...} remplacées par up.sh (envsubst) : PUBLIC_URL, adresse publique de la
 # Gateway. Le realm infra/keycloak/realm-collector.json est importé au premier démarrage

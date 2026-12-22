@@ -1,0 +1,6 @@
+# Étiquette des images déployées par Argo CD (ADR 0016) : sha-<SHA court> d'un commit de develop
+# dont .github/workflows/images.yml a publié les images. Écrite par la pull request ouverte
+# après chaque publication sur develop, jamais à la main ; production (main) en hérite à la
+# fusion de develop dans main, donc déploie exactement les images validées en staging.
+image:
+  tag: sha-3515bda

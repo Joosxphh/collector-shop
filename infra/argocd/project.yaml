@@ -1,0 +1,17 @@
+# Projet Argo CD de Collector.shop : seul ce dépôt, seuls les namespaces des environnements, et
+# aucune ressource de cluster (GatewayClass, CRD et namespaces sont posés par up.sh).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: collector
+  namespace: argocd
+spec:
+  description: Collector.shop, staging (develop) et production (main)
+  sourceRepos:
+    - https://github.com/Joosxphh/collector-shop.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: staging
+    - server: https://kubernetes.default.svc
+      namespace: production
+  clusterResourceWhitelist: []

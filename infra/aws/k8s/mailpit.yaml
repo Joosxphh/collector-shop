@@ -1,5 +1,5 @@
 # Mailpit : reçoit les emails de notification-service (SMTP 1025), sans les envoyer. Interface
-# web non exposée : kubectl -n staging port-forward svc/mailpit 8025.
+# web non exposée : kubectl -n <staging|production> port-forward svc/mailpit 8025.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

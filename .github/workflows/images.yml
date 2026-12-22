@@ -8,12 +8,20 @@
 #   - sha-<SHA court du commit> : immuable, c'est elle que les values Helm doivent désigner ;
 #   - <branche> (develop, main) : mobile, suit le dernier commit publié de la branche.
 #
+# Après une publication sur develop, le job staging-pr ouvre la pull request qui écrit la nouvelle
+# étiquette dans infra/helm/collector/values-image.yaml : Argo CD déploie staging une fois
+# celle-ci fusionnée, et production hérite de l'étiquette à la fusion de develop dans main
+# (ADR 0016, docs/deploiement-aws.md).
+#
 # Les actions sont figées sur un SHA de commit (version en commentaire), comme dans ci.yml.
 name: Images
 
 on:
   push:
     branches: [develop, main]
+    # Fusion d'une pull request de déploiement : aucun code nouveau, les images existent déjà.
+    paths-ignore:
+      - infra/helm/collector/values-image.yaml
   workflow_dispatch:
 
 # Aucune permission par défaut : chaque job déclare les siennes.
@@ -105,3 +113,65 @@ jobs:
             echo
             docker image ls "${IMAGE}" --format '- `{{.Repository}}:{{.Tag}}`'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Déploiement de staging par Git (ADR 0016) : develop est protégée, l'étiquette passe donc par
+  # une pull request, soumise aux mêmes vérifications que le code. Elle est ouverte avec le
+  # jeton DEPLOY_PR_TOKEN (jeton d'accès fin limité à ce dépôt : contents et pull-requests en
+  # écriture) : une pull request ouverte avec GITHUB_TOKEN ne déclencherait pas la CI, et le
+  # dépôt n'autorise pas GitHub Actions à en créer. Sans ce secret, le job l'indique et s'arrête.
+  staging-pr:
+    name: Pull request de déploiement de staging
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DEPLOY_PR_TOKEN: ${{ secrets.DEPLOY_PR_TOKEN }}
+    steps:
+      - name: Jeton de déploiement
+        id: token
+        run: |
+          if [[ -z "${DEPLOY_PR_TOKEN}" ]]; then
+            echo "::notice::Secret DEPLOY_PR_TOKEN absent : pull request de déploiement non ouverte (docs/deploiement-aws.md, mise à jour des images)."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Pull request vers develop
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_PR_TOKEN }}
+          FILE: infra/helm/collector/values-image.yaml
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          branch="deploy/staging-${tag}"
+          sed -i -E "s/^(  tag: ).*/\1${tag}/" "${FILE}"
+          if git diff --quiet; then
+            echo "values-image.yaml désigne déjà ${tag}"
+            exit 0
+          fi
+          # Pull requests de déploiement plus anciennes, encore ouvertes : remplacées par celle-ci.
+          gh pr list --state open --base develop --json number,headRefName \
+            -q '.[] | select(.headRefName | startswith("deploy/staging-")) | .number' |
+            while read -r number; do
+              gh pr close "${number}" --delete-branch --comment "Remplacée par le déploiement de ${tag}."
+            done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -q -am "chore(deploy): staging sur ${tag}"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${branch}"
+          gh pr create --base develop --head "${branch}" \
+            --title "chore(deploy): staging sur ${tag}" \
+            --body "Images \`${tag}\` publiées et analysées par Trivy (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Une fois fusionnée, Argo CD déploie staging ; production les recevra à la prochaine fusion de develop dans main."
+          # Fusion automatique une fois les vérifications passées, si le dépôt l'autorise.
+          gh pr merge "${branch}" --auto --squash ||
+            echo "::notice::Fusion automatique indisponible (réglage Allow auto-merge du dépôt) : fusionner la pull request à la main."

@@ -58,6 +58,22 @@ jwt:
 # publique, pour qu'aucun client ne puisse les forger.
 identityHeaders: [x-user-id, x-user-roles, x-user-email]
 
+# Métriques Prometheus des services NestJS (paquet @collector/metrics, services.<nom>.metrics) :
+# port dédié, déclaré dans le Service mais jamais routé par la gateway, et joignable par le seul
+# Prometheus (NetworkPolicy).
+metrics:
+  port: 9464
+  # Namespace et étiquette des pods Prometheus autorisés sur ce port.
+  prometheusNamespace: monitoring
+  prometheusPodLabels:
+    app.kubernetes.io/name: prometheus
+  # ServiceMonitor (CRD de kube-prometheus-stack) : à activer là où Prometheus est installé.
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    # Étiquettes attendues par le sélecteur de Prometheus (serviceMonitorSelector).
+    labels: {}
+
 # Réglages communs à tous les services, surchargeables service par service.
 defaults:
   # Sans autoscaling seulement ; avec, le HPA fixe le nombre de pods.
@@ -122,6 +138,7 @@ defaults:
 #   secretEnv      : variables lues dans des Secrets (jamais versionnés), par défaut le Secret
 #                    du nom du service, clé = nom de la variable ;
 #   exposure       : gateway (joignable par les seuls proxys Envoy) ou none (aucun appel entrant) ;
+#   metrics        : true pour exposer /metrics sur metrics.port (METRICS_PORT) ;
 #   routes         : routes publiques (sans JWT) et route protégée (JWT exigé) ;
 #   gatewayUrlEnv  : variable recevant l'adresse interne du proxy Envoy (web) ;
 #   writablePaths  : répertoires inscriptibles (emptyDir), le système de fichiers étant en
@@ -131,6 +148,7 @@ services:
     enabled: true
     port: 3001
     portEnv: CATALOG_SERVICE_PORT
+    metrics: true
     probePath: /health
     env:
       KEYCLOAK_URL: https://auth.collector-shop.example
@@ -173,6 +191,7 @@ services:
     enabled: true
     port: 3002
     portEnv: MODERATION_SERVICE_PORT
+    metrics: true
     probePath: /health
     env: {}
     secretEnv:
@@ -186,6 +205,7 @@ services:
     enabled: true
     port: 3003
     portEnv: NOTIFICATION_SERVICE_PORT
+    metrics: true
     probePath: /health
     env:
       SMTP_HOST: host.k3d.internal

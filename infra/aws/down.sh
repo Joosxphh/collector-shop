@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Détruit l'environnement staging sur EKS et vérifie qu'il ne reste rien de facturé.
+# Détruit les environnements staging et production sur EKS et vérifie qu'il ne reste rien de facturé.
 # Documentation : docs/deploiement-aws.md.
 #
 #  1. supprime ce que Kubernetes a créé dans AWS, que Terraform ne connaît pas : répartiteurs
@@ -41,9 +41,20 @@ if [[ -n "${CLUSTER_NAME}" ]] &&
   aws eks update-kubeconfig --region "${AWS_REGION}" --name "${CLUSTER_NAME}" --alias "${CONTEXT}" >/dev/null
 
   log "Ressources AWS créées par Kubernetes"
-  # La release supprime la Gateway, donc le Service LoadBalancer du proxy Envoy : supprimer le
-  # Service seul ne suffirait pas, Envoy Gateway le recréerait.
-  helm uninstall "${RELEASE}" --kube-context "${CONTEXT}" -n "${NS}" --wait 2>/dev/null || true
+  # Les Applications Argo CD emportent leurs ressources (finalizer), dont la Gateway, donc le
+  # Service LoadBalancer du proxy Envoy : supprimer le Service seul ne suffirait pas, Envoy
+  # Gateway le recréerait. À défaut d'Argo CD (finalizer bloqué), les Gateways sont supprimées
+  # directement.
+  if ! k -n argocd delete applications.argoproj.io --all --wait=true --timeout=5m 2>/dev/null; then
+    for app in $(k -n argocd get applications.argoproj.io -o name 2>/dev/null); do
+      k -n argocd patch "${app}" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null || true
+    done
+  fi
+  for namespace in staging production; do
+    # Release Helm d'avant Argo CD, s'il en reste une.
+    helm uninstall "${RELEASE}" --kube-context "${CONTEXT}" -n "${namespace}" --wait 2>/dev/null || true
+    k -n "${namespace}" delete gateways.gateway.networking.k8s.io --all --wait=true --timeout=3m 2>/dev/null || true
+  done
   # Autres Services LoadBalancer éventuels, tous namespaces.
   k get services -A -o json |
     jq -r '.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace) \(.metadata.name)"' |
@@ -52,7 +63,7 @@ if [[ -n "${CLUSTER_NAME}" ]] &&
     done
   # Volumes : RabbitMQ (l'opérateur garde ses PVC), puis toutes les PVC. Avec local-path, ce
   # sont des répertoires des nœuds ; avec le pilote EBS CSI, des volumes EBS.
-  k -n "${NS}" delete rabbitmqcluster --all --wait=true --timeout=3m 2>/dev/null || true
+  k delete rabbitmqcluster --all -A --wait=true --timeout=3m 2>/dev/null || true
   k delete pvc --all -A --wait=true --timeout=5m || true
   for _ in $(seq 1 60); do
     [[ -z "$(k get pv -o name 2>/dev/null)" ]] && break

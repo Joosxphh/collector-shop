@@ -1,0 +1,71 @@
+# Application Argo CD d'un environnement : chart infra/helm/collector de la branche suivie,
+# synchronisé automatiquement (prune, self-heal). Documentation : docs/deploiement-aws.md, ADR 0016.
+# Variables remplacées par infra/aws/up.sh (envsubst) :
+#   ENVIRONMENT       staging ou production (nom de l'Application et namespace) ;
+#   REVISION          branche suivie : develop (staging) ou main (production) ;
+#   PUBLIC_URL        adresse publique du répartiteur de charge de l'environnement, connue une
+#                     fois la Gateway créée (pas de nom de domaine) ;
+#   SERVICES_ENABLED  false au premier passage (Gateway seule, pour obtenir le NLB), puis true ;
+#   TLS_ENABLED       idem : le certificat n'existe qu'une fois le nom DNS du NLB connu.
+# L'étiquette des images vient de values-image.yaml, dans Git : la version déployée est celle
+# de la branche, écrite par une pull request (ADR 0016).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: collector-${ENVIRONMENT}
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: collector-shop
+  # Suppression de l'Application : ses ressources sont supprimées avec elle (down.sh).
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: collector
+  source:
+    repoURL: https://github.com/Joosxphh/collector-shop.git
+    targetRevision: ${REVISION}
+    path: infra/helm/collector
+    helm:
+      releaseName: collector
+      valueFiles:
+        - values-${ENVIRONMENT}.yaml
+        - ../../aws/values-eks.yaml
+        - values-image.yaml
+      # Faits propres au cluster, inconnus de Git : adresses publiques et namespace.
+      valuesObject:
+        jwt:
+          issuer: ${PUBLIC_URL}/keycloak/realms/collector
+          # Lu par Envoy, depuis le namespace des proxys : nom complet du Service.
+          jwksUri: http://keycloak.${ENVIRONMENT}.svc.cluster.local:8080/keycloak/realms/collector/protocol/openid-connect/certs # NOSONAR trafic interne au cluster
+        gateway:
+          tls:
+            enabled: ${TLS_ENABLED}
+        services:
+          catalog-service:
+            enabled: ${SERVICES_ENABLED}
+          moderation-service:
+            enabled: ${SERVICES_ENABLED}
+          notification-service:
+            enabled: ${SERVICES_ENABLED}
+          web:
+            enabled: ${SERVICES_ENABLED}
+            env:
+              APP_URL: ${PUBLIC_URL}
+              KEYCLOAK_ISSUER: ${PUBLIC_URL}/keycloak/realms/collector
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ${ENVIRONMENT}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Namespace créé par up.sh, avec les Secrets (jamais dans Git).
+      - CreateNamespace=false
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

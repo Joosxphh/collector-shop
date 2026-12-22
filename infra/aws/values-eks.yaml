@@ -1,40 +1,40 @@
-# Staging sur EKS (AWS Academy Learner Lab), en plus de values-staging.yaml :
-#   helm upgrade --install collector infra/helm/collector -n staging \
-#     -f infra/helm/collector/values-staging.yaml -f infra/aws/values-eks.yaml \
-#     --set image.tag=sha-<court> --set-string ... (adresses publiques, voir up.sh)
-# Dépendances déployées par up.sh dans le namespace staging : PostgreSQL, RabbitMQ (Cluster
-# Operator), Keycloak et Mailpit. Les adresses publiques (APP_URL, émetteur des jetons)
-# dépendent du nom DNS du répartiteur de charge : up.sh les passe par --set.
+# Staging et production sur EKS (AWS Academy Learner Lab), en plus de values-<environnement>.yaml.
+# Lu par les Applications Argo CD (infra/argocd/application.yaml), avec values-image.yaml
+# (étiquette des images) et les adresses propres au cluster, passées par l'Application : nom DNS
+# du répartiteur de charge (APP_URL, émetteur des jetons) et namespace (JWKS).
+# Dépendances déployées par up.sh dans chaque namespace : PostgreSQL, RabbitMQ (Cluster
+# Operator), Keycloak et Mailpit, joints par leur nom court (même namespace).
 gateway:
-  # Cluster dédié : la GatewayClass (ressource de cluster) est créée par le chart.
-  createClass: true
+  # GatewayClass (ressource de cluster) créée par up.sh, commune aux deux environnements.
+  createClass: false
   # Pas de nom de domaine : les routes acceptent tout hôte (nom DNS du répartiteur, et le
   # Service interne du proxy pour les appels de web).
   hostnames: []
+  # Certificat signé par l'autorité du cluster (cert-manager), Secret collector-<env>-tls.
   tls:
     enabled: true
-    secretName: collector-staging-tls
   # Network Load Balancer public, créé par le contrôleur de service d'EKS (rôle du cluster),
   # dans les sous-réseaux publics étiquetés kubernetes.io/role/elb.
   serviceAnnotations:
     service.beta.kubernetes.io/aws-load-balancer-type: nlb
     service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags: Projet=collector-shop
 
-# JWKS lues par Envoy depuis le cluster, sur le Service de Keycloak : trafic interne.
-jwt:
-  jwksUri: http://keycloak.staging.svc.cluster.local:8080/keycloak/realms/collector/protocol/openid-connect/certs # NOSONAR trafic interne au cluster
+# Prometheus (kube-prometheus-stack, namespace monitoring) lit tous les ServiceMonitor.
+metrics:
+  serviceMonitor:
+    enabled: true
 
 services:
   catalog-service:
     env:
-      KEYCLOAK_URL: http://keycloak.staging.svc.cluster.local:8080/keycloak # NOSONAR trafic interne au cluster
+      KEYCLOAK_URL: http://keycloak:8080/keycloak # NOSONAR trafic interne au namespace
     secretEnv:
       KEYCLOAK_CATALOG_CLIENT_SECRET:
         optional: false
   notification-service:
     env:
-      SMTP_HOST: mailpit.staging.svc.cluster.local
+      SMTP_HOST: mailpit
       SMTP_PORT: '1025'
   web:
     env:
-      KEYCLOAK_INTERNAL_ISSUER: http://keycloak.staging.svc.cluster.local:8080/keycloak/realms/collector # NOSONAR trafic interne au cluster
+      KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/keycloak/realms/collector # NOSONAR trafic interne au namespace

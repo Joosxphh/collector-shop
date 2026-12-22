@@ -13,10 +13,18 @@ spec:
     matchLabels:
       {{- include "collector.selectorLabels" $ctx | nindent 6 }}
   policyTypes: ['Ingress']
-  {{- if eq $svc.exposure "gateway" }}
-  # Les en-têtes d'identité ne sont fiables que posés par Envoy : seuls ses proxys peuvent
-  # joindre le service (les sondes du kubelet restent autorisées).
+  {{- if not (has $svc.exposure (list "gateway" "none")) }}
+  {{- fail (printf "services.%s.exposure : gateway ou none attendu, %q reçu" $name $svc.exposure) }}
+  {{- end }}
+  {{- if and (eq $svc.exposure "none") (not $svc.metrics) }}
+  # Aucun appel entrant (les sondes du kubelet restent autorisées).
+  ingress: []
+  {{- else }}
+  # Les sondes du kubelet restent autorisées.
   ingress:
+    {{- if eq $svc.exposure "gateway" }}
+    # Les en-têtes d'identité ne sont fiables que posés par Envoy : seuls ses proxys peuvent
+    # joindre l'API du service.
     - from:
         - namespaceSelector:
             matchLabels:
@@ -27,11 +35,19 @@ spec:
               app.kubernetes.io/managed-by: envoy-gateway
       ports:
         - port: http
-  {{- else if eq $svc.exposure "none" }}
-  # Aucun appel entrant (les sondes du kubelet restent autorisées).
-  ingress: []
-  {{- else }}
-  {{- fail (printf "services.%s.exposure : gateway ou none attendu, %q reçu" $name $svc.exposure) }}
+    {{- end }}
+    {{- if $svc.metrics }}
+    # Port des métriques : Prometheus seul.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.metrics.prometheusNamespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $.Values.metrics.prometheusPodLabels | nindent 14 }}
+      ports:
+        - port: metrics
+    {{- end }}
   {{- end }}
 {{- end }}
 {{- end }}

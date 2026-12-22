@@ -1,4 +1,4 @@
-# PostgreSQL de staging (une instance) : une base collector avec un utilisateur et un schéma
+# PostgreSQL d'un environnement (une instance, namespace staging ou production) : une base collector avec un utilisateur et un schéma
 # par service, comme infra/docker/postgres/init.sql, et une base keycloak. Mots de passe
 # générés par up.sh dans le Secret platform-credentials, jamais versionnés.
 # Volume local-path : sur le disque du nœud (voir docs/deploiement-aws.md, stockage).
