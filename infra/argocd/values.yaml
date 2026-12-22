@@ -1,0 +1,40 @@
+# Argo CD sur EKS (chart argo/argo-cd, version figée dans infra/aws/up.sh), dimensionné pour un
+# petit cluster. Interface joignable par port-forward seulement :
+#   kubectl --context collector-eks -n argocd port-forward svc/argocd-server 8443:443
+# Utilisateur admin, mot de passe : Secret argocd-initial-admin-secret (docs/deploiement-aws.md).
+configs:
+  params:
+    # Un dépôt public, deux Applications : vérification toutes les 3 minutes (défaut).
+    controller.status.processors: 10
+    controller.operation.processors: 5
+  cm:
+    # Ni connexion externe (Dex) ni compte anonyme : admin local uniquement.
+    admin.enabled: true
+    users.anonymous.enabled: false
+    # Les ressources des Applications sont suivies par annotation (défaut d'Argo CD 3).
+    application.resourceTrackingMethod: annotation
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  enabled: false
+server:
+  # Pas d'Ingress ni de LoadBalancer : l'interface n'est pas exposée.
+  service:
+    type: ClusterIP
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+controller:
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { cpu: '1', memory: 768Mi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: '1', memory: 512Mi }
+redis:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }

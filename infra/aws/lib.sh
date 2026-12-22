@@ -8,10 +8,8 @@ REPO_ROOT="$(cd "${AWS_DIR}/../.." && pwd)"
 TF_DIR="${REPO_ROOT}/infra/terraform/aws"
 GEN_DIR="${AWS_DIR}/.generated"
 CONTEXT="collector-eks"
-NS="staging"
+# Release Helm du chart collector (releaseName des Applications Argo CD).
 RELEASE="collector"
-# Service du proxy Envoy (gateway.serviceName de values-staging.yaml).
-GATEWAY_SERVICE="collector-gateway-staging"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 # API du cluster joignable depuis la seule adresse IPv4 publique de ce poste (relevée à chaque
