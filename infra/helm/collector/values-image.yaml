@@ -3,4 +3,4 @@
 # après chaque publication sur develop, jamais à la main ; production (main) en hérite à la
 # fusion de develop dans main, donc déploie exactement les images validées en staging.
 image:
-  tag: sha-2fbbbab
+  tag: sha-6d478ae
