@@ -3,7 +3,7 @@
 # Graphe des jobs :
 #   quality ──> build
 #           └─> e2e
-#   tests ────> sonarcloud
+#   tests ────> sonarcloud (PR et push sur develop seulement)
 #   security
 #
 # Les actions sont figées sur un SHA de commit (la version correspondante est en
@@ -87,8 +87,13 @@ jobs:
     needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Le secret SONAR_TOKEN n'est pas transmis aux PR venant d'un fork.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # Plan gratuit de SonarCloud : seules la branche principale du projet (develop) et les PR
+    # sont analysées. main ne reçoit que des fusions de develop, déjà analysées : pas
+    # d'analyse sur ses push. Le secret SONAR_TOKEN n'est pas transmis aux PR venant d'un fork.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

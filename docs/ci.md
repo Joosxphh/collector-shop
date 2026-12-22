@@ -21,7 +21,7 @@ flowchart LR
     t1["pnpm test:cov<br/>Jest unitaires + intégration"] --> t2[/"artefact coverage-lcov"/]
   end
 
-  subgraph s["sonarcloud"]
+  subgraph s["sonarcloud (PR, push develop)"]
     s1["SonarScanner<br/>+ couverture lcov"] --> s2{"quality gate"}
   end
 
@@ -42,14 +42,14 @@ flowchart LR
 
   evt --> q & t & sec
   q --> b & e
-  t2 --> s1
+  t2 -- "PR ou push develop<br/>(ignoré sur push main)" --> s1
 ```
 
 | Job          | Dépend de | Bloquant si                                                                        |
 | ------------ | --------- | ---------------------------------------------------------------------------------- |
 | `quality`    | aucun     | erreur ESLint, fichier mal formaté, erreur de typage                               |
 | `tests`      | aucun     | un test échoue                                                                     |
-| `sonarcloud` | `tests`   | la quality gate SonarCloud n'est pas au vert                                       |
+| `sonarcloud` | `tests`   | la quality gate SonarCloud n'est pas au vert (PR et push vers `develop` seulement) |
 | `security`   | aucun     | secret détecté, vulnérabilité critique dans les dépendances, l'image ou la config  |
 | `build`      | `quality` | un paquet ne compile pas (services NestJS, application Next.js, contrats partagés) |
 | `e2e`        | `quality` | un parcours de bout en bout échoue, ou axe détecte une violation d'accessibilité   |
@@ -92,6 +92,7 @@ flowchart LR
 - Les rapports sont publiés en artefact `coverage-lcov` (conservé 14 jours), puis récupérés par le job `sonarcloud`.
 - La configuration de l'analyse est dans [`sonar-project.properties`](../sonar-project.properties) : organisation `joosxphh`, projet `Joosxphh_collector-shop`, sources, tests, chemins des rapports lcov.
 - `sonar.qualitygate.wait=true` fait attendre au job le résultat de la quality gate (« Sonar way ») et le fait échouer si elle n'est pas au vert : c'est ce qui la rend **bloquante**.
+- **Branches analysées** : le plan gratuit de SonarCloud n'analyse que la branche principale du projet et les pull requests. La branche principale du projet SonarCloud est `develop` : le job s'exécute sur chaque PR et sur chaque push vers `develop`, et le nouveau code d'une PR est comparé à `develop`. Il est ignoré sur les push vers `main`, qui ne reçoit que des fusions de `develop` déjà analysées (une analyse de `main` serait de toute façon refusée par le plan gratuit). Un job ignoré compte comme réussi pour les vérifications requises d'une PR.
 - Le jeton est le secret de dépôt `SONAR_TOKEN`. Il n'est pas transmis aux PR venant d'un fork : pour elles, le job est ignoré.
 
 ### Sécurité
