@@ -1,0 +1,36 @@
+# Staging : suit develop. Images GHCR publiques (aucun imagePullSecret), étiquette immuable
+# imposée :
+#   helm upgrade --install collector infra/helm/collector -n collector \
+#     -f infra/helm/collector/values-staging.yaml --set image.tag=sha-<SHA court de develop>
+# PostgreSQL, RabbitMQ et Keycloak : ceux du labo pour l'instant (adresses de Keycloak
+# ci-dessous) ; les Secrets de connexion sont créés hors du dépôt.
+image:
+  registry: ghcr.io/joosxphh/collector-shop
+  requireImmutableTag: true
+  pullPolicy: IfNotPresent
+
+# Keycloak du labo, sans TLS, provisoire : à remplacer par l'adresse HTTPS du Keycloak de
+# l'environnement (les valeurs par défaut de values.yaml en donnent la forme).
+jwt:
+  issuer: http://localhost:8180/realms/collector
+  jwksUri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR Keycloak du labo, provisoire
+
+gateway:
+  serviceName: collector-gateway-staging
+  proxyReplicas: 2
+  hostnames: [staging.collector-shop.example]
+  # À activer avec le certificat du nom d'hôte (Secret TLS du namespace).
+  tls:
+    enabled: false
+    secretName: collector-staging-tls
+
+services:
+  catalog-service:
+    env:
+      KEYCLOAK_URL: http://host.k3d.internal:8180 # NOSONAR Keycloak du labo, provisoire
+  web:
+    env:
+      # HTTP tant que le listener HTTPS n'est pas activé (gateway.tls).
+      APP_URL: http://staging.collector-shop.example # NOSONAR TLS à activer avec le certificat du nom d'hôte
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/collector
+      KEYCLOAK_INTERNAL_ISSUER: http://host.k3d.internal:8180/realms/collector # NOSONAR Keycloak du labo, provisoire

@@ -169,12 +169,17 @@ echo "Accès direct au service, sans passer par la gateway (NetworkPolicy)"
 # direct_call <namespace> [labels] : affiche « <code HTTP> <code de sortie curl> ».
 # La pause laisse au contrôleur de NetworkPolicy (kube-router) le temps de prendre en
 # compte l'IP du nouveau pod ; sans elle, même un pod autorisé est refusé.
+# Appel direct au Service, interne au cluster du labo, sans TLS : URL http marquées NOSONAR.
+# shellcheck disable=SC2016 # variables développées dans le pod, pas ici
+DIRECT_CALL_SCRIPT='sleep 8; code=$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "x-user-id: pirate" -H "x-user-roles: WyJhZG1pbiJd" --data "{\"name\":\"\"}" http://catalog-service.collector/categories); echo "$code $?"' # NOSONAR labo sans TLS
 direct_call() {
   local namespace="$1" labels="${2:-}"
-  kubectl -n "${namespace}" run "auth-direct-$$-${RANDOM}" --rm -i --restart=Never --quiet \
-    ${labels:+--labels="${labels}"} --image=curlimages/curl:8.17.0 -- sh -c \
-    'sleep 8; code=$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "x-user-id: pirate" -H "x-user-roles: WyJhZG1pbiJd" --data "{\"name\":\"\"}" http://catalog-service.collector/categories); echo "$code $?"' \
-    2>/dev/null | tail -1
+  local pod_args=(-n "${namespace}" run "auth-direct-$$-${RANDOM}" --rm -i --restart=Never --quiet
+    --image=curlimages/curl:8.17.0)
+  if [[ -n "${labels}" ]]; then
+    pod_args+=(--labels="${labels}")
+  fi
+  kubectl "${pod_args[@]}" -- sh -c "${DIRECT_CALL_SCRIPT}" 2>/dev/null | tail -1 # NOSONAR labo sans TLS
 }
 # Témoin : un pod portant les labels des proxys Envoy, dans leur namespace, passe (nom vide :
 # 400 du service, rien n'est écrit).

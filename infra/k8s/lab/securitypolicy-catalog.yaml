@@ -22,7 +22,7 @@ spec:
         audiences:
           - collector-api
         remoteJWKS:
-          uri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs
+          uri: http://host.k3d.internal:8180/realms/collector/protocol/openid-connect/certs # NOSONAR labo sans TLS
         # Claims transmis au service ; Envoy remplace tout en-tête de même nom envoyé
         # par le client.
         claimToHeaders:

@@ -1,0 +1,124 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.enabled }}
+{{- $ctx := dict "root" $ "name" $name "svc" $svc }}
+{{- $autoscaling := include "collector.setting" (dict "root" $ "svc" $svc "key" "autoscaling") | fromYaml }}
+{{- $probes := include "collector.setting" (dict "root" $ "svc" $svc "key" "probes") | fromYaml }}
+{{- $spread := include "collector.setting" (dict "root" $ "svc" $svc "key" "topologySpread") | fromYaml }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "collector.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $autoscaling.enabled }}
+  replicas: {{ $svc.replicas | default $.Values.defaults.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  # Aucun pod retiré avant que son remplaçant soit prêt.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "collector.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "collector.labels" $ctx | nindent 8 }}
+      {{- with $svc.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "collector.setting" (dict "root" $ "svc" $svc "key" "podSecurityContext") | nindent 8 }}
+      {{- if $spread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ $spread.maxSkew }}
+          topologyKey: {{ $spread.topologyKey }}
+          whenUnsatisfiable: {{ $spread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "collector.selectorLabels" $ctx | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "collector.image" $ctx }}
+          imagePullPolicy: {{ $svc.pullPolicy | default $.Values.image.pullPolicy }}
+          env:
+            - name: {{ $svc.portEnv }}
+              value: {{ $svc.port | quote }}
+            {{- with $svc.gatewayUrlEnv }}
+            # Proxy Envoy joint par son Service ClusterIP : le trafic ne quitte pas le cluster et
+            # le TLS est terminé par le listener HTTPS de la Gateway pour les clients externes.
+            - name: {{ . }}
+              value: {{ printf "http://%s.%s.svc.cluster.local" $.Values.gateway.serviceName $.Values.gateway.proxyNamespace | quote }} # NOSONAR trafic interne au cluster, voir le commentaire ci-dessus
+            {{- end }}
+            {{- range $key, $value := $svc.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- range $key, $ref := $svc.secretEnv }}
+            {{- $ref = $ref | default dict }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ref.secretName | default $name }}
+                  key: {{ $ref.key | default $key }}
+                  {{- if $ref.optional }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+              protocol: TCP
+          # Démarrage (migrations) : la sonde de vie n'agit qu'une fois celle-ci réussie.
+          startupProbe:
+            httpGet:
+              path: {{ $svc.probePath }}
+              port: http
+            {{- toYaml $probes.startup | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: {{ $svc.probePath }}
+              port: http
+            {{- toYaml $probes.liveness | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: {{ $svc.probePath }}
+              port: http
+            {{- toYaml $probes.readiness | nindent 12 }}
+          resources:
+            {{- include "collector.setting" (dict "root" $ "svc" $svc "key" "resources") | nindent 12 }}
+          securityContext:
+            {{- include "collector.setting" (dict "root" $ "svc" $svc "key" "securityContext") | nindent 12 }}
+          # Système de fichiers en lecture seule : seuls /tmp et writablePaths sont inscriptibles.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- range $index, $path := $svc.writablePaths }}
+            - name: writable-{{ $index }}
+              mountPath: {{ $path }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- range $index, $path := $svc.writablePaths }}
+        - name: writable-{{ $index }}
+          emptyDir:
+            sizeLimit: 128Mi
+        {{- end }}
+{{- end }}
+{{- end }}

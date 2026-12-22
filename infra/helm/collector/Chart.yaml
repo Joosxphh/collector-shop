@@ -1,0 +1,11 @@
+apiVersion: v2
+name: collector
+description: Collector.shop - catalog-service, moderation-service, notification-service et application web, exposés par Envoy Gateway.
+type: application
+version: 0.1.0
+# Étiquette d'image par défaut ; chaque environnement la fixe dans son fichier values (sha-<court>).
+appVersion: develop
+home: https://github.com/Joosxphh/collector-shop
+sources:
+  - https://github.com/Joosxphh/collector-shop
+kubeVersion: '>=1.29.0-0'
