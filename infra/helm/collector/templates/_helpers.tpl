@@ -58,3 +58,25 @@ Argument : dict "root" $ "svc" <service> "key" <nom de la section>.
 {{- toYaml (get .root.Values.defaults .key) -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Filtre ResponseHeaderModifier commun aux routes : en-têtes de sécurité (gateway.responseHeaders),
+HSTS si le listener HTTPS est actif. Argument : le contexte racine.
+*/}}
+{{- define "collector.responseHeaders" -}}
+{{- $headers := .Values.gateway.responseHeaders -}}
+- type: ResponseHeaderModifier
+  responseHeaderModifier:
+    set:
+      {{- range $name, $value := $headers.set }}
+      - name: {{ $name }}
+        value: {{ $value | quote }}
+      {{- end }}
+      {{- if and .Values.gateway.tls.enabled $headers.hsts }}
+      - name: Strict-Transport-Security
+        value: {{ $headers.hsts | quote }}
+      {{- end }}
+    {{- with $headers.remove }}
+    remove: {{ toJson . }}
+    {{- end }}
+{{- end }}

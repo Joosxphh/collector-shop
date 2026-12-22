@@ -3,6 +3,7 @@ Routes d'un service exposé :
   - <service>-public : règles routes.public, sans authentification ; les en-têtes d'identité
     envoyés par le client sont retirés ;
   - <service>        : routes.protected.path (PathPrefix), JWT exigé (securitypolicy.yaml).
+Toutes les règles ajoutent les en-têtes de sécurité de gateway.responseHeaders aux réponses.
 Priorité Gateway API : une correspondance Exact, puis le préfixe le plus long, l'emportent ;
 une règle limitée à GET ne capte pas les autres méthodes, qui restent sur la route protégée.
 */ -}}
@@ -50,6 +51,7 @@ spec:
         - type: RequestHeaderModifier
           requestHeaderModifier:
             remove: {{ toJson $.Values.identityHeaders }}
+        {{- include "collector.responseHeaders" $ | nindent 8 }}
       backendRefs:
         - name: {{ $name }}
           port: 80
@@ -87,6 +89,7 @@ spec:
           requestHeaderModifier:
             remove: {{ toJson . }}
         {{- end }}
+        {{- include "collector.responseHeaders" $ | nindent 8 }}
       backendRefs:
         - name: {{ $name }}
           port: 80

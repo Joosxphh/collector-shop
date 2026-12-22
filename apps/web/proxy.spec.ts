@@ -34,7 +34,6 @@ describe('proxy', () => {
     const csp = response.headers.get('Content-Security-Policy') ?? '';
     expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
     expect(csp).toContain("form-action 'self' http://localhost:8180");
-    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(refreshTokens).not.toHaveBeenCalled();
   });
 

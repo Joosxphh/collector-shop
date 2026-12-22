@@ -5,3 +5,6 @@ coverage
 pnpm-lock.yaml
 # Templates Helm : YAML entrecoupé de directives Go, illisible par Prettier
 infra/helm/*/templates
+
+# Rapports OWASP ZAP générés (docs/security/zap.md)
+docs/security/zap/

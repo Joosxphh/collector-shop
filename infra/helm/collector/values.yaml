@@ -41,6 +41,15 @@ gateway:
     enabled: false
     port: 443
     secretName: ''
+  # En-têtes ajoutés par la gateway à toutes les réponses des routes du chart, fichiers
+  # statiques et API compris (scan OWASP ZAP, docs/security/zap.md). HSTS seulement avec le
+  # listener HTTPS ; les en-têtes qui trahissent le logiciel du serveur sont retirés.
+  responseHeaders:
+    set:
+      X-Content-Type-Options: nosniff
+      Cross-Origin-Resource-Policy: same-origin
+    hsts: max-age=31536000
+    remove: [server, x-powered-by]
 
 # Adresses de Keycloak : valeurs par défaut en HTTPS (nom d'hôte d'exemple). Le labo, et pour
 # l'instant staging et production, qui utilisent son Keycloak, les remplacent explicitement
