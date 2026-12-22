@@ -18,7 +18,7 @@
 #   STAGING_REVISION=develop            branche suivie par staging ;
 #   PRODUCTION_REVISION=main            branche suivie par production (ignorée tant qu'elle ne
 #                                       contient pas le chart) ;
-#   NODE_COUNT=3                        nœuds voulus (2 à 4, jamais réduit par le script).
+#   NODE_COUNT=4                        nœuds voulus (2 à 4, jamais réduit par le script).
 # Prérequis : aws (session du Learner Lab), terraform, kubectl, helm, jq, openssl, envsubst, git,
 # docker (vérification des images).
 set -euo pipefail
@@ -43,7 +43,7 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 
 read -r -a ENVIRONMENTS <<<"${ENVIRONMENTS:-staging production}"
 declare -A REVISIONS=([staging]="${STAGING_REVISION:-develop}" [production]="${PRODUCTION_REVISION:-main}")
-NODE_COUNT="${NODE_COUNT:-3}"
+NODE_COUNT="${NODE_COUNT:-4}"
 
 for cmd in aws terraform kubectl helm jq openssl envsubst git docker curl; do
   command -v "${cmd}" >/dev/null || fail "commande manquante : ${cmd}"
@@ -106,7 +106,8 @@ CLUSTER_NAME="$(tf output -raw cluster_name)"
 aws eks update-kubeconfig --region "${AWS_REGION}" --name "${CLUSTER_NAME}" --alias "${CONTEXT}" >/dev/null
 NODE_GROUP="$(tf output -raw node_group_name)"
 # Nœuds voulus : pas d'autoscaler de nœuds dans le Learner Lab (rôle IAM dédié impossible).
-# Les deux environnements, Argo CD et la supervision demandent environ 6 vCPU (docs).
+# Les deux environnements, Argo CD et la supervision demandent environ 6,5 vCPU de requêtes :
+# avec 3 nœuds (5,8 vCPU), des pods de production restent en attente (docs).
 current_nodes="$(aws eks describe-nodegroup --cluster-name "${CLUSTER_NAME}" --nodegroup-name "${NODE_GROUP}" \
   --query 'nodegroup.scalingConfig.desiredSize' --output text)"
 if ((current_nodes < NODE_COUNT)); then
@@ -396,5 +397,5 @@ cat <<TXT
       KEYCLOAK_ADMIN_PASSWORD=\$(kubectl --context ${CONTEXT} -n <environnement> get secret platform-credentials -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d) \\
       infra/k8s/lab/test-auth.sh
 
-Facturé tant qu'il existe (environ 0,40 \$ par heure avec 3 nœuds) : le détruire avec infra/aws/down.sh.
+Facturé tant qu'il existe (environ 0,54 \$ par heure avec 4 nœuds) : le détruire avec infra/aws/down.sh.
 TXT

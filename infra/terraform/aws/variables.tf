@@ -41,7 +41,7 @@ variable "node_count" {
     desired = number
     max     = number
   })
-  default = { min = 2, desired = 3, max = 4 }
+  default = { min = 2, desired = 4, max = 4 }
 }
 
 variable "node_disk_gib" {
