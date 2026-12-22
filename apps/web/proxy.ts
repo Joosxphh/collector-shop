@@ -35,7 +35,7 @@ async function renewSession(request: NextRequest): Promise<Renewal> {
 }
 
 /**
- * Avant chaque page : nonce et en-têtes de sécurité, renouvellement des jetons. Les pages et
+ * Avant chaque page : nonce et politique de sécurité du contenu, renouvellement des jetons. Les pages et
  * les actions lisent les cookies de la requête : ils y sont remplacés pour la requête en cours.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
@@ -69,10 +69,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   } else if (renewal) {
     SESSION_COOKIES.forEach((name) => response.cookies.delete(name));
   }
+  // Les autres en-têtes de sécurité valent pour toutes les réponses : next.config.ts.
   response.headers.set('Content-Security-Policy', csp);
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   return response;
 }
 

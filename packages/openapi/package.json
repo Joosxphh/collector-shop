@@ -1,0 +1,66 @@
+{
+  "name": "@collector/openapi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Description OpenAPI des services NestJS de Collector.shop, g\u00e9n\u00e9r\u00e9e hors ligne pour le scan d'API OWASP ZAP (jamais servie)",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "pnpm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:cov": "jest --coverage"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/swagger": "^11.4.8"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "@nestjs/swagger": "^11.4.8",
+    "@nestjs/testing": "^11.2.12",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "jest": "^30.5.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~5.9.3"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "roots": [
+      "<rootDir>/src"
+    ],
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "testEnvironment": "node",
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/index.ts"
+    ],
+    "coverageDirectory": "coverage",
+    "coverageReporters": [
+      "text-summary",
+      [
+        "lcov",
+        {
+          "projectRoot": "../.."
+        }
+      ]
+    ]
+  }
+}

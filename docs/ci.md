@@ -37,7 +37,7 @@ flowchart LR
   end
 
   subgraph e["e2e"]
-    e1["pile docker compose<br/>projet collector-e2e"] --> e2["Playwright (Chrome)<br/>parcours + axe"]
+    e1["pile docker compose<br/>projet collector-e2e"] --> e2["Playwright (Chrome)<br/>parcours + axe"] --> e3["OWASP ZAP<br/>baseline"]
   end
 
   evt --> q & t & sec
@@ -45,33 +45,34 @@ flowchart LR
   t2 -- "PR ou push develop<br/>(ignoré sur push main)" --> s1
 ```
 
-| Job          | Dépend de | Bloquant si                                                                        |
-| ------------ | --------- | ---------------------------------------------------------------------------------- |
-| `quality`    | aucun     | erreur ESLint, fichier mal formaté, erreur de typage                               |
-| `tests`      | aucun     | un test échoue                                                                     |
-| `sonarcloud` | `tests`   | la quality gate SonarCloud n'est pas au vert (PR et push vers `develop` seulement) |
-| `security`   | aucun     | secret détecté, vulnérabilité critique dans les dépendances, l'image ou la config  |
-| `build`      | `quality` | un paquet ne compile pas (services NestJS, application Next.js, contrats partagés) |
-| `e2e`        | `quality` | un parcours de bout en bout échoue, ou axe détecte une violation d'accessibilité   |
+| Job          | Dépend de | Bloquant si                                                                                                                 |
+| ------------ | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `quality`    | aucun     | erreur ESLint, fichier mal formaté, erreur de typage                                                                        |
+| `tests`      | aucun     | un test échoue                                                                                                              |
+| `sonarcloud` | `tests`   | la quality gate SonarCloud n'est pas au vert (PR et push vers `develop` seulement)                                          |
+| `security`   | aucun     | secret détecté, vulnérabilité critique dans les dépendances, l'image ou la config                                           |
+| `build`      | `quality` | un paquet ne compile pas (services NestJS, application Next.js, contrats partagés)                                          |
+| `e2e`        | `quality` | un parcours de bout en bout échoue, axe détecte une violation d'accessibilité, ou ZAP une alerte High ou une règle en échec |
 
 `quality`, `tests` et `security` démarrent en parallèle ; `build` attend `quality` (inutile de construire un code qui ne passe pas le lint ni le typage) et `sonarcloud` attend les rapports de couverture de `tests`.
 
 ## Rôle de chaque outil et indicateur mesuré
 
-| Outil                          | Job          | Rôle                                                                                                                              | Indicateur qualité mesuré                                                                                                                                                        |
-| ------------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ESLint**                     | `quality`    | Règles de code TypeScript et Next.js (variables inutilisées, mauvaises pratiques React, etc.)                                     | Respect des conventions de code : nombre d'erreurs de lint (doit être nul)                                                                                                       |
-| **Prettier**                   | `quality`    | Formatage uniforme du code et de la documentation                                                                                 | Conformité du formatage (aucun fichier non formaté)                                                                                                                              |
-| **TypeScript** (`tsc`)         | `quality`    | Vérification des types de tous les paquets, sans compilation                                                                      | Correction du typage : nombre d'erreurs de type (doit être nul)                                                                                                                  |
-| **Vitest** (+ Testing Library) | `tests`      | Tests unitaires de l'application web : composants, pages, actions serveur, session et OIDC (`apps/web/**/*.spec.ts(x)`)           | **Couverture de code** de l'application web (rapport lcov pour SonarCloud)                                                                                                       |
-| **Playwright** (+ axe-core)    | `e2e`        | Parcours principaux dans Chrome, de bout en bout, avec le vrai Keycloak et la gateway Envoy                                       | Taux de réussite des parcours ; **accessibilité** (règles WCAG 2.1 A et AA vérifiées par axe)                                                                                    |
-| **Jest** (+ supertest)         | `tests`      | Tests unitaires (`src/**/*.spec.ts`) et d'intégration (`test/**`) de chaque paquet                                                | **Couverture de code** (lignes, branches, fonctions) et taux de réussite des tests                                                                                               |
-| **SonarCloud**                 | `sonarcloud` | Analyse statique de tout le code (TypeScript, Dockerfile, manifestes Kubernetes) et suivi dans le temps                           | **Dette technique** (code smells, temps de remédiation), bugs, vulnérabilités et points sensibles de sécurité, **couverture** et duplication, en particulier sur le nouveau code |
-| **Gitleaks**                   | `security`   | Recherche de secrets (clés, jetons, mots de passe) dans tout l'historique Git                                                     | **Vulnérabilités** : nombre de secrets exposés (doit être nul)                                                                                                                   |
-| **pnpm audit**                 | `security`   | Comparaison des dépendances de `pnpm-lock.yaml` avec la base d'avis de sécurité npm                                               | **Vulnérabilités** des dépendances par niveau de sévérité ; échec sur `critical`                                                                                                 |
-| **Trivy** (fs)                 | `security`   | Analyse du dépôt : dépendances (lockfile), secrets, erreurs de configuration (Dockerfile, Kubernetes)                             | **Vulnérabilités** (CVE) et mauvaises configurations de sécurité ; échec sur `CRITICAL`                                                                                          |
-| **Trivy** (image)              | `security`   | Analyse des images Docker des trois services et de l'application web : paquets du système (Alpine) et dépendances Node embarquées | **Vulnérabilités** (CVE) de ce qui part réellement en production ; échec sur `CRITICAL`                                                                                          |
-| **pnpm build**                 | `build`      | Compilation de tous les paquets (`nest build`, `next build`, `tsc`)                                                               | Capacité à livrer : le code compile et produit ses artefacts                                                                                                                     |
+| Outil                          | Job          | Rôle                                                                                                                                                    | Indicateur qualité mesuré                                                                                                                                                        |
+| ------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ESLint**                     | `quality`    | Règles de code TypeScript et Next.js (variables inutilisées, mauvaises pratiques React, etc.)                                                           | Respect des conventions de code : nombre d'erreurs de lint (doit être nul)                                                                                                       |
+| **Prettier**                   | `quality`    | Formatage uniforme du code et de la documentation                                                                                                       | Conformité du formatage (aucun fichier non formaté)                                                                                                                              |
+| **TypeScript** (`tsc`)         | `quality`    | Vérification des types de tous les paquets, sans compilation                                                                                            | Correction du typage : nombre d'erreurs de type (doit être nul)                                                                                                                  |
+| **Vitest** (+ Testing Library) | `tests`      | Tests unitaires de l'application web : composants, pages, actions serveur, session et OIDC (`apps/web/**/*.spec.ts(x)`)                                 | **Couverture de code** de l'application web (rapport lcov pour SonarCloud)                                                                                                       |
+| **Playwright** (+ axe-core)    | `e2e`        | Parcours principaux dans Chrome, de bout en bout, avec le vrai Keycloak et la gateway Envoy                                                             | Taux de réussite des parcours ; **accessibilité** (règles WCAG 2.1 A et AA vérifiées par axe)                                                                                    |
+| **OWASP ZAP** (baseline)       | `e2e`        | Scan passif de l'application sur la pile de bout en bout, règles versionnées dans `tests/security/zap/rules.tsv` ([`security/zap.md`](security/zap.md)) | **Vulnérabilités** : alertes de risque High (doivent être nulles) ; en-têtes de sécurité (non-régression)                                                                        |
+| **Jest** (+ supertest)         | `tests`      | Tests unitaires (`src/**/*.spec.ts`) et d'intégration (`test/**`) de chaque paquet                                                                      | **Couverture de code** (lignes, branches, fonctions) et taux de réussite des tests                                                                                               |
+| **SonarCloud**                 | `sonarcloud` | Analyse statique de tout le code (TypeScript, Dockerfile, manifestes Kubernetes) et suivi dans le temps                                                 | **Dette technique** (code smells, temps de remédiation), bugs, vulnérabilités et points sensibles de sécurité, **couverture** et duplication, en particulier sur le nouveau code |
+| **Gitleaks**                   | `security`   | Recherche de secrets (clés, jetons, mots de passe) dans tout l'historique Git                                                                           | **Vulnérabilités** : nombre de secrets exposés (doit être nul)                                                                                                                   |
+| **pnpm audit**                 | `security`   | Comparaison des dépendances de `pnpm-lock.yaml` avec la base d'avis de sécurité npm                                                                     | **Vulnérabilités** des dépendances par niveau de sévérité ; échec sur `critical`                                                                                                 |
+| **Trivy** (fs)                 | `security`   | Analyse du dépôt : dépendances (lockfile), secrets, erreurs de configuration (Dockerfile, Kubernetes)                                                   | **Vulnérabilités** (CVE) et mauvaises configurations de sécurité ; échec sur `CRITICAL`                                                                                          |
+| **Trivy** (image)              | `security`   | Analyse des images Docker des trois services et de l'application web : paquets du système (Alpine) et dépendances Node embarquées                       | **Vulnérabilités** (CVE) de ce qui part réellement en production ; échec sur `CRITICAL`                                                                                          |
+| **pnpm build**                 | `build`      | Compilation de tous les paquets (`nest build`, `next build`, `tsc`)                                                                                     | Capacité à livrer : le code compile et produit ses artefacts                                                                                                                     |
 
 ### Synthèse par indicateur
 
@@ -86,7 +87,7 @@ flowchart LR
 
 ### Couverture et SonarCloud
 
-- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/messaging`, `packages/metrics`) et `vitest run --coverage` dans `apps/web`.
+- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/messaging`, `packages/metrics`, `packages/openapi`) et `vitest run --coverage` dans `apps/web`.
 - Le test d'acceptation d'US-02 (`apps/catalog-service/test/us-02-become-seller.integration.spec.ts`) démarre un Keycloak jetable (Testcontainers) qui importe `infra/keycloak/realm-collector.json` : les droits du compte de service sont ceux du realm réel.
 - Le rapporteur lcov est configuré avec `projectRoot: "../.."` (config `jest` de chaque `package.json`) : les chemins des fichiers sont relatifs à la racine du dépôt (`apps/catalog-service/src/...`). Sans cela, SonarCloud ne pourrait pas distinguer `src/app.module.ts` d'un service à l'autre.
 - Les rapports sont publiés en artefact `coverage-lcov` (conservé 14 jours), puis récupérés par le job `sonarcloud`.
@@ -107,6 +108,7 @@ flowchart LR
 - Le job `e2e` démarre la pile de `docker-compose.yml` sous le projet `collector-e2e`, avec les ports de [`apps/web/e2e/e2e.env`](../apps/web/e2e/e2e.env) : PostgreSQL, RabbitMQ, Keycloak (realm du dépôt), Mailpit et la gateway Envoy ([`infra/envoy/envoy.yaml`](../infra/envoy/envoy.yaml)), qui valide les JWT comme la Gateway du labo.
 - Playwright ([`apps/web/playwright.config.ts`](../apps/web/playwright.config.ts)) lance les trois services et l'application web, puis enchaîne les parcours dans Chrome : inscription (US-01), refus d'une API sans jeton, activation du rôle vendeur (US-02), boutique et soumission d'articles, publication ou rejet par la modération, catalogue filtré, suivi du prix et notifications, navigation au clavier et déconnexion. Chaque page principale passe les règles WCAG 2.1 A et AA d'axe.
 - En cas d'échec, le rapport et les traces Playwright sont publiés en artefact `playwright-report`.
+- Après les parcours, `pnpm --filter @collector/web test:zap` relance services et application de la même façon ([`playwright.zap.config.ts`](../apps/web/playwright.zap.config.ts)) et lance un scan OWASP ZAP baseline de l'application : le job échoue sur toute alerte de risque High et sur les règles en `FAIL` de [`tests/security/zap/rules.tsv`](../tests/security/zap/rules.tsv). Le rapport est publié en artefact `zap-baseline` ; méthode et justifications dans [`security/zap.md`](security/zap.md).
 
 ### Bonnes pratiques appliquées
 
@@ -123,6 +125,7 @@ pnpm lint && pnpm format:check && pnpm typecheck   # quality
 pnpm test:cov                                       # tests
 pnpm build                                          # build
 apps/web/e2e/stack.sh up && pnpm --filter @collector/web test:e2e   # e2e (puis stack.sh down)
+pnpm --filter @collector/web test:zap                                # scan ZAP, même pile (Docker)
 pnpm audit --audit-level critical                   # security (dépendances)
 docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
 docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --severity CRITICAL --exit-code 1 /src

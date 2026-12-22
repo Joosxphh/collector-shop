@@ -249,7 +249,7 @@ Contrôles Keycloak : grant `password` refusé sur `web` (`unauthorized_client`)
 
 ### Tests d'authentification et d'autorisation (`test-auth.sh`)
 
-Le script vérifie le code **et l'origine** de chaque réponse : Envoy répond en texte brut sans `x-powered-by`, catalog-service en JSON avec `x-powered-by: Express`.
+Le script vérifie le code **et l'origine** de chaque réponse : Envoy répond en texte brut (`text/plain`), catalog-service en JSON (`application/json`), erreurs comprises. À l'origine, le script s'appuyait sur l'en-tête `x-powered-by: Express`, retiré depuis le scan OWASP ZAP (COL-23).
 
 | #   | Requête                                                     | Attendu | Obtenu                                 | Origine |
 | --- | ----------------------------------------------------------- | ------- | -------------------------------------- | ------- |

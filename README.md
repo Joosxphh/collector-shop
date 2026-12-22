@@ -18,19 +18,24 @@ collector-shop/
 │   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
 │   ├── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
-│   └── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
+│   ├── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
+│   └── openapi/                # Description OpenAPI des services, générée hors ligne (scan ZAP)
 ├── infra/
 │   ├── argocd/                 # Argo CD : values, projet, modèle d'Application (staging, production)
 │   ├── docker/postgres/        # Script d'initialisation PostgreSQL
-│   ├── aws/                    # Staging et production sur EKS : up.sh, down.sh, load-test.sh, dépendances
+│   ├── aws/                    # Staging et production sur EKS : up.sh, down.sh, load-test.sh, zap-scan.sh
 │   ├── helm/collector/         # Chart Helm des quatre applications (labo, staging, production)
 │   ├── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
 │   ├── monitoring/             # kube-prometheus-stack, tableau de bord Grafana, alertes
 │   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
-├── tests/load/                 # Tests de charge k6
+├── tests/
+│   ├── load/                   # Tests de charge k6
+│   └── security/zap/           # Scans OWASP ZAP : règles de la CI, authentification par jeton
 ├── docs/
 │   ├── adr/                    # Décisions d'architecture
-│   └── experiments/            # Protocoles d'expérimentation
+│   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
+│   ├── experiments/            # Protocoles d'expérimentation
+│   └── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```
@@ -210,4 +215,5 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
 - **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, SonarCloud, sécurité, build).
 - **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), les environnements staging et production sur EKS (AWS Academy), déployés par Argo CD, dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md), leur supervision et le test de charge dans le cluster dans [`docs/observabilite.md`](docs/observabilite.md).
+- **Sécurité applicative** : scans OWASP ZAP du staging (application et API authentifiées), corrections, justifications et plan de remédiation dans [`docs/security/zap.md`](docs/security/zap.md) ; un scan baseline bloque la CI sur les alertes High.
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.

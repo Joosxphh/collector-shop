@@ -1,0 +1,697 @@
+{
+	"@programName": "ZAP",
+	"@version": "2.17.1",
+	"@generated": "Tue, 22 Dec 2026 17:02:08",
+	"created": "2026-12-22T17:02:08.346963332Z",
+	"insights":[
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.warn",
+			"description": "ZAP warnings logged - see the zap.log file for details",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "12"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.3xx",
+			"description": "Percentage of responses with status code 3xx",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "85"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "78"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "21"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.DELETE",
+			"description": "Percentage of endpoints with method DELETE",
+			"statistic": "18"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "62"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.PATCH",
+			"description": "Percentage of endpoints with method PATCH",
+			"statistic": "8"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.method.PUT",
+			"description": "Percentage of endpoints with method PUT",
+			"statistic": "10"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "37"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "https://staging.collector-shop.example",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "31"
+		}
+	],
+	"site":[ 
+		{
+			"@name": "https://staging.collector-shop.example",
+			"@host": "staging.collector-shop.example",
+			"@port": "443",
+			"@ssl": "true",
+			"alerts": [ 
+				{
+					"pluginid": "100001",
+					"alertRef": "100001",
+					"alert": "Unexpected Content-Type was returned",
+					"name": "Unexpected Content-Type was returned",
+					"riskcode": "1",
+					"confidence": "3",
+					"riskdesc": "Low (High)",
+					"desc": "<p>A Content-Type of text/html was returned by the server.</p><p>This is not one of the types expected to be returned by an API.</p><p>Raised by the 'Alert on Unexpected Content Types' script</p>",
+					"instances":[ 
+						{
+							"id": "314",
+							"uri": "https://staging.collector-shop.example/metadata/instance",
+							"nodeName": "https:\/\/staging.collector-shop.example\/metadata\/instance",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "319",
+							"uri": "https://staging.collector-shop.example/metadata/v1",
+							"nodeName": "https:\/\/staging.collector-shop.example\/metadata\/v1",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "324",
+							"uri": "https://staging.collector-shop.example/openstack/latest/meta_data.json",
+							"nodeName": "https:\/\/staging.collector-shop.example\/openstack\/latest\/meta_data.json",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "31",
+							"uri": "https://staging.collector-shop.example",
+							"nodeName": "https:\/\/staging.collector-shop.example",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "394",
+							"uri": "https://staging.collector-shop.example/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "14",
+							"uri": "https://staging.collector-shop.example/1208809753708821664",
+							"nodeName": "https:\/\/staging.collector-shop.example\/1208809753708821664",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "33",
+							"uri": "https://staging.collector-shop.example/api",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "399",
+							"uri": "https://staging.collector-shop.example/api/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						},
+						{
+							"id": "16",
+							"uri": "https://staging.collector-shop.example/api/8589668030811181766",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/8589668030811181766",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/html",
+							"otherinfo": ""
+						}
+					],
+					"count": "9",
+					"systemic": false,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "334"
+				},
+				{
+					"pluginid": "100000",
+					"alertRef": "100000-1",
+					"alert": "A Client Error response code was returned by the server",
+					"name": "A Client Error response code was returned by the server",
+					"riskcode": "0",
+					"confidence": "3",
+					"riskdesc": "Informational (High)",
+					"desc": "<p>A response code of 400 was returned by the server.</p><p>This may indicate that the application is failing to handle unexpected input correctly.</p><p>Raised by the 'Alert on HTTP Response Code Error' script</p>",
+					"instances":[ 
+						{
+							"id": "11",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/articleId",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/articleId",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "385",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/articleId/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/articleId\/",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9",
+							"uri": "https://staging.collector-shop.example/api/notification/interests/categoryId",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests\/categoryId",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "388",
+							"uri": "https://staging.collector-shop.example/api/notification/interests/categoryId/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests\/categoryId\/",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "313",
+							"uri": "https://staging.collector-shop.example/metadata/instance",
+							"nodeName": "https:\/\/staging.collector-shop.example\/metadata\/instance",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "318",
+							"uri": "https://staging.collector-shop.example/metadata/v1",
+							"nodeName": "https:\/\/staging.collector-shop.example\/metadata\/v1",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "323",
+							"uri": "https://staging.collector-shop.example/openstack/latest/meta_data.json",
+							"nodeName": "https:\/\/staging.collector-shop.example\/openstack\/latest\/meta_data.json",
+							"method": "DELETE",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "13",
+							"uri": "https://staging.collector-shop.example/1208809753708821664",
+							"nodeName": "https:\/\/staging.collector-shop.example\/1208809753708821664",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "32",
+							"uri": "https://staging.collector-shop.example/api",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "398",
+							"uri": "https://staging.collector-shop.example/api/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "15",
+							"uri": "https://staging.collector-shop.example/api/8589668030811181766",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/8589668030811181766",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "34",
+							"uri": "https://staging.collector-shop.example/api/notification",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "395",
+							"uri": "https://staging.collector-shop.example/api/notification/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "17",
+							"uri": "https://staging.collector-shop.example/api/notification/6399548627868258803",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/6399548627868258803",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "20",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/8338575316586145670",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/8338575316586145670",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "473",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/actuator/health",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/actuator\/health",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "28",
+							"uri": "https://staging.collector-shop.example/api/notification/interests/1857841286644504238",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests\/1857841286644504238",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "455",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications?=&page=1&limit=20",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications (limit,page)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "36",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications?unread=http%3A%2F%2Fwww.google.com%2F&page=1&limit=20",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications (limit,page,unread)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "461",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications?unread=true&=&limit=20",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications (limit,unread)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "467",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications?unread=true&page=1&=",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications (page,unread)",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "29",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/7387434048727552762",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/7387434048727552762",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "35",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/id",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/id",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "401",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/id/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/id\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "30",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/id/5567676204885189",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/id\/5567676204885189",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "12",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/id/read",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/id\/read",
+							"method": "PATCH",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "389",
+							"uri": "https://staging.collector-shop.example/api/notification/notifications/id/read/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/notifications\/id\/read\/",
+							"method": "PATCH",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/articleId",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/articleId",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "387",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/articleId/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/articleId\/",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4",
+							"uri": "https://staging.collector-shop.example/api/notification/interests/categoryId",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests\/categoryId",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "386",
+							"uri": "https://staging.collector-shop.example/api/notification/interests/categoryId/",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests\/categoryId\/",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						}
+					],
+					"count": "31",
+					"systemic": false,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "",
+					"cweid": "388",
+					"wascid": "20",
+					"sourceid": "14"
+				},
+				{
+					"pluginid": "10049",
+					"alertRef": "10049-1",
+					"alert": "Non-Storable Content",
+					"name": "Non-Storable Content",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response contents are not storable by caching components such as proxy servers. If the response does not contain sensitive, personal or user-specific information, it may benefit from being stored and cached, to improve performance.</p>",
+					"instances":[ 
+						{
+							"id": "5",
+							"uri": "https://staging.collector-shop.example/api/notification/health",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/health",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "authorization:",
+							"otherinfo": ""
+						},
+						{
+							"id": "8",
+							"uri": "https://staging.collector-shop.example/api/notification/interests",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "authorization:",
+							"otherinfo": ""
+						},
+						{
+							"id": "6",
+							"uri": "https://staging.collector-shop.example/api/notification/preferences",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/preferences",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "authorization:",
+							"otherinfo": ""
+						},
+						{
+							"id": "7",
+							"uri": "https://staging.collector-shop.example/api/notification/preferences",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/preferences ()({newArticle:{inApp,email},priceChange:{inApp,email}})",
+							"method": "PATCH",
+							"param": "",
+							"attack": "",
+							"evidence": "PATCH ",
+							"otherinfo": ""
+						},
+						{
+							"id": "21",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles/articleId",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles\/articleId",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "PUT ",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>The content may be marked as storable by ensuring that the following conditions are satisfied:</p><p>The request method must be understood by the cache and defined as being cacheable (\"GET\", \"HEAD\", and \"POST\" are currently defined as cacheable)</p><p>The response status code must be understood by the cache (one of the 1XX, 2XX, 3XX, 4XX, or 5XX response classes are generally understood)</p><p>The \"no-store\" cache directive must not appear in the request or response header fields</p><p>For caching by \"shared\" caches such as \"proxy\" caches, the \"private\" response directive must not appear in the response</p><p>For caching by \"shared\" caches such as \"proxy\" caches, the \"Authorization\" header field must not appear in the request, unless the response explicitly allows it (using one of the \"must-revalidate\", \"public\", or \"s-maxage\" Cache-Control response directives)</p><p>In addition to the conditions above, at least one of the following conditions must also be satisfied by the response:</p><p>It must contain an \"Expires\" header field</p><p>It must contain a \"max-age\" response directive</p><p>For \"shared\" caches such as \"proxy\" caches, it must contain a \"s-maxage\" response directive</p><p>It must contain a \"Cache Control Extension\" that allows it to be cached</p><p>It must have a status code that is defined as cacheable by default (200, 203, 204, 206, 300, 301, 404, 405, 410, 414, 501).</p>",
+					"otherinfo": "",
+					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html</p>",
+					"cweid": "524",
+					"wascid": "13",
+					"sourceid": "1"
+				},
+				{
+					"pluginid": "10015",
+					"alertRef": "10015",
+					"alert": "Re-examine Cache-control Directives",
+					"name": "Re-examine Cache-control Directives",
+					"riskcode": "0",
+					"confidence": "1",
+					"riskdesc": "Informational (Low)",
+					"desc": "<p>The cache-control header has not been set properly or is missing, allowing the browser and proxies to cache content. For static assets like css, js, or image files this might be intended, however, the resources should be reviewed to ensure that no sensitive content will be cached.</p>",
+					"instances":[ 
+						{
+							"id": "18",
+							"uri": "https://staging.collector-shop.example/api/notification/followed-articles",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/followed-articles",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "2",
+							"uri": "https://staging.collector-shop.example/api/notification/health",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/health",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "3",
+							"uri": "https://staging.collector-shop.example/api/notification/interests",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/interests",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "0",
+							"uri": "https://staging.collector-shop.example/api/notification/preferences",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/preferences",
+							"method": "GET",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "1",
+							"uri": "https://staging.collector-shop.example/api/notification/preferences",
+							"nodeName": "https:\/\/staging.collector-shop.example\/api\/notification\/preferences ()({newArticle:{inApp,email},priceChange:{inApp,email}})",
+							"method": "PATCH",
+							"param": "cache-control",
+							"attack": "",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>For secure content, ensure the cache-control HTTP header is set with \"no-cache, no-store, must-revalidate\". If an asset should be cached consider setting the directives \"public, max-age, immutable\".</p>",
+					"otherinfo": "",
+					"reference": "<p>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching</p><p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control</p><p>https://grayduck.mn/2021/09/13/cache-control-recommendations/</p>",
+					"cweid": "525",
+					"wascid": "13",
+					"sourceid": "11"
+				}
+			]
+		}
+	],
+	"sequences":[
+	]
+
+}

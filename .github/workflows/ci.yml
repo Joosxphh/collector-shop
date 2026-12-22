@@ -211,12 +211,16 @@ jobs:
           exit-code: '1'
 
   # Parcours principaux dans Chrome (Playwright) : application web, gateway Envoy (JWT),
-  # services, RabbitMQ, PostgreSQL et Keycloak avec le realm du dépôt. Voir docs/ci.md.
+  # services, RabbitMQ, PostgreSQL et Keycloak avec le realm du dépôt, puis scan OWASP ZAP
+  # baseline de l'application sur la même pile. Voir docs/ci.md.
   e2e:
     name: Tests de bout en bout (Playwright)
     needs: quality
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
+    env:
+      # Même image que tests/security/zap/baseline-ci.sh (version et empreinte figées).
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -230,7 +234,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Téléchargement des images pendant le build (docker compose pull est sans état).
       - name: Téléchargement des images de la pile
-        run: docker compose pull --quiet &> /tmp/pull.log &
+        run: |
+          docker compose pull --quiet &> /tmp/pull.log &
+          docker pull --quiet "${ZAP_IMAGE}" &> /tmp/pull-zap.log &
       - name: Build des services et de l'application web
         run: pnpm build
       # Projet compose collector-e2e : attente des contrôles de santé (realm importé).
@@ -239,6 +245,19 @@ jobs:
       # Chrome est fourni par l'image ubuntu-24.04 du runner (channel: 'chrome').
       - name: Parcours Playwright
         run: pnpm --filter @collector/web test:e2e
+      # Scan passif OWASP ZAP de l'application, sur la même pile (services relancés par
+      # Playwright) : échec sur toute alerte High et sur les règles en FAIL de
+      # tests/security/zap/rules.tsv. Voir docs/security/zap.md.
+      - name: Scan OWASP ZAP baseline
+        run: pnpm --filter @collector/web test:zap
+      - name: Rapport ZAP
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-baseline
+          path: apps/web/zap-report
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Rapport Playwright (traces des échecs)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

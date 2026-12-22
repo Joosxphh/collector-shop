@@ -106,8 +106,22 @@ jobs:
       - name: Publication sur GHCR
         env:
           IMAGE: ${{ steps.image.outputs.name }}
+        # Les quatre images partagent les couches de l'image de base Node et sont publiées en
+        # même temps : GHCR répond alors parfois « unknown blob » (couche montée depuis un autre
+        # paquet pas encore finalisée). Nouvel essai après un délai croissant et décalé d'un job
+        # à l'autre ; docker push est idempotent, les couches déjà envoyées sont ignorées.
         run: |
-          docker push --all-tags "${IMAGE}"
+          for attempt in 1 2 3 4; do
+            if docker push --all-tags "${IMAGE}"; then
+              break
+            elif ((attempt == 4)); then
+              echo "::error::Publication de ${IMAGE} impossible après ${attempt} essais"
+              exit 1
+            fi
+            delay=$((attempt * 20 + RANDOM % 15))
+            echo "::warning::Essai ${attempt} de publication en échec, nouvel essai dans ${delay} s"
+            sleep "${delay}"
+          done
           {
             echo "### ${IMAGE}"
             echo

@@ -1,11 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { enableMetrics } from '@collector/metrics';
 import { AppModule } from './app.module';
 import { DEFAULT_PORT, SERVICE_NAME } from './service.constants';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // X-Powered-By trahirait le framework du service (scan OWASP ZAP, docs/security/zap.md).
+  app.disable('x-powered-by');
   app.enableShutdownHooks();
   const port = Number(process.env.MODERATION_SERVICE_PORT ?? process.env.PORT ?? DEFAULT_PORT);
   // Métriques Prometheus sur leur propre port (METRICS_PORT, fixé par le chart Helm), jamais

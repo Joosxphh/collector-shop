@@ -11,6 +11,7 @@ COPY apps/notification-service/package.json apps/notification-service/
 COPY packages/contracts packages/contracts
 COPY packages/messaging packages/messaging
 COPY packages/metrics packages/metrics
+COPY packages/openapi packages/openapi
 COPY packages/auth packages/auth
 RUN pnpm install --frozen-lockfile --filter @collector/notification-service...
 COPY apps/notification-service apps/notification-service

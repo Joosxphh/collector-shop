@@ -114,7 +114,9 @@ spec:
       port: 8080
       targetPort: http
 ---
-# Pages de connexion, jetons et JWKS publiés sous /keycloak.
+# Pages de connexion, jetons et JWKS publiés sous /keycloak. Keycloak pose lui-même HSTS,
+# X-Frame-Options et sa CSP (realm) ; la gateway ajoute les en-têtes qu'il ne pose pas
+# (scan OWASP ZAP, docs/security/zap.md).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -129,6 +131,18 @@ spec:
         - path:
             type: PathPrefix
             value: /keycloak
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: X-Content-Type-Options
+                value: nosniff
+              - name: Permissions-Policy
+                value: camera=(), microphone=(), geolocation=()
+              - name: Cross-Origin-Opener-Policy
+                value: same-origin
+              - name: Cross-Origin-Resource-Policy
+                value: same-origin
       backendRefs:
         - name: keycloak
           port: 8080

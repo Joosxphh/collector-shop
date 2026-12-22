@@ -163,6 +163,7 @@ next-env.d.ts
 apps/web/e2e/.category.json
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/zap-report/
 
 # Terraform (infra/terraform) : état local, contenant des identifiants de ressources du compte
 # AWS ; plans et répertoires de travail. .terraform.lock.hcl, lui, est versionné.

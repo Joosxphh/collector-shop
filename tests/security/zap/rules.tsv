@@ -1,0 +1,19 @@
+# Règles du scan OWASP ZAP baseline de la CI (job e2e, tests/security/zap/baseline-ci.sh).
+# Format de zap-baseline.py : <id>	<IGNORE|INFO|WARN|FAIL>	<nom> ; les règles absentes
+# restent en WARN. Quel que soit ce fichier, toute alerte de risque High fait échouer le job.
+# Justifications : docs/security/zap.md.
+#
+# En FAIL : les en-têtes corrigés à la suite du scan du staging (non-régression).
+10020	FAIL	(Anti-clickjacking Header)
+10021	FAIL	(X-Content-Type-Options Header Missing)
+10036	FAIL	(Server Leaks Version Information via "Server" HTTP Response Header Field)
+10037	FAIL	(Server Leaks Information via "X-Powered-By" HTTP Response Header Field(s))
+10038	FAIL	(Content Security Policy (CSP) Header Not Set)
+10063	FAIL	(Permissions Policy Header Not Set)
+# Ignorées, avec leur raison :
+# pile de CI en HTTP : l'attribut Secure n'est posé qu'en HTTPS (vérifié sur staging).
+10011	IGNORE	(Cookie Without Secure Flag)
+# faux positif : React échappe toute valeur insérée dans un attribut (filtre ?categorie=).
+10031	IGNORE	(User Controllable HTML Element Attribute (Potential XSS))
+# information : pages dynamiques volontairement non mises en cache (no-store).
+10049	IGNORE	(Non-Storable Content)

@@ -3,6 +3,8 @@ packages:
   - packages/*
 allowBuilds:
   '@parcel/watcher': false
+  # Dépendance de swagger-ui (@nestjs/swagger) : script de télémétrie, jamais exécuté.
+  '@scarf/scarf': false
   # Dépendances de testcontainers (via docker-modem) : compilation native facultative
   # (ssh2 fonctionne sans) et script de post-installation inutile ; aucun n'est exécuté.
   cpu-features: false
