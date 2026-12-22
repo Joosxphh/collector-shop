@@ -239,6 +239,9 @@ importers:
         specifier: ^1.1.4
         version: 1.1.4(pg@8.23.1)(supports-color@8.1.1)
     devDependencies:
+      '@collector/openapi':
+        specifier: workspace:*
+        version: link:../../packages/openapi
       '@nestjs/cli':
         specifier: ^11.0.24
         version: 11.0.24(@types/node@24.19.5)(lightningcss@1.33.0)(postcss@8.5.23)(prettier@3.10.3)(uglify-js@3.19.3)
@@ -412,6 +415,9 @@ importers:
         specifier: ^1.1.4
         version: 1.1.4(pg@8.23.1)(supports-color@8.1.1)
     devDependencies:
+      '@collector/openapi':
+        specifier: workspace:*
+        version: link:../../packages/openapi
       '@nestjs/cli':
         specifier: ^11.0.24
         version: 11.0.24(@types/node@24.19.5)(lightningcss@1.33.0)(postcss@8.5.23)(prettier@3.10.3)(uglify-js@3.19.3)
@@ -664,6 +670,45 @@ importers:
       supertest:
         specifier: ^7.3.2
         version: 7.3.2(supports-color@8.1.1)
+      ts-jest:
+        specifier: ^29.4.15
+        version: 29.4.15(@babel/core@7.29.20(supports-color@8.1.1))(@jest/transform@30.5.2(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@30.5.2(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1))(jest-util@30.5.1)(jest@30.5.2(@types/node@24.19.5)(supports-color@8.1.1))(typescript@5.9.3)
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/openapi:
+    devDependencies:
+      '@nestjs/common':
+        specifier: ^11.2.12
+        version: 11.2.13(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
+      '@nestjs/core':
+        specifier: ^11.2.12
+        version: 11.2.13(@nestjs/common@11.2.13(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@11.2.13)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/platform-express':
+        specifier: ^11.2.12
+        version: 11.2.13(@nestjs/common@11.2.13(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@11.2.13)(supports-color@8.1.1)
+      '@nestjs/swagger':
+        specifier: ^11.4.8
+        version: 11.4.8(@nestjs/common@11.2.13(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@11.2.13)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)
+      '@nestjs/testing':
+        specifier: ^11.2.12
+        version: 11.2.13(@nestjs/common@11.2.13(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@11.2.13)(@nestjs/platform-express@11.2.13)
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.19.5)(supports-color@8.1.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
       ts-jest:
         specifier: ^29.4.15
         version: 29.4.15(@babel/core@7.29.20(supports-color@8.1.1))(@jest/transform@30.5.2(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@30.5.2(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1))(jest-util@30.5.1)(jest@30.5.2(@types/node@24.19.5)(supports-color@8.1.1))(typescript@5.9.3)

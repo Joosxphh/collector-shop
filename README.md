@@ -18,7 +18,8 @@ collector-shop/
 │   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
 │   ├── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
-│   └── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
+│   ├── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
+│   └── openapi/                # Description OpenAPI des services, générée hors ligne (scan ZAP)
 ├── infra/
 │   ├── argocd/                 # Argo CD : values, projet, modèle d'Application (staging, production)
 │   ├── docker/postgres/        # Script d'initialisation PostgreSQL

@@ -15,7 +15,7 @@
     "migration:run": "typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
     "migration:generate": "typeorm migration:generate -d dist/database/data-source.js",
-    "openapi": "node dist/openapi.js ../../docs/api/catalog-service.openapi.json"
+    "openapi": "node dist/openapi.js"
   },
   "dependencies": {
     "@collector/auth": "workspace:*",
@@ -35,6 +35,7 @@
     "typeorm": "^1.1.4"
   },
   "devDependencies": {
+    "@collector/openapi": "workspace:*",
     "@nestjs/cli": "^11.0.24",
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.2.12",

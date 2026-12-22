@@ -11,6 +11,7 @@ COPY apps/catalog-service/package.json apps/catalog-service/
 COPY packages/contracts packages/contracts
 COPY packages/messaging packages/messaging
 COPY packages/metrics packages/metrics
+COPY packages/openapi packages/openapi
 COPY packages/auth packages/auth
 RUN pnpm install --frozen-lockfile --filter @collector/catalog-service...
 COPY apps/catalog-service apps/catalog-service
