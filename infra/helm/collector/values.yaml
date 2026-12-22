@@ -27,6 +27,8 @@ gateway:
   # Nom fixe du Service du proxy Envoy (sinon nom haché par Envoy Gateway) : l'application
   # web appelle les API par lui depuis le cluster (GATEWAY_URL).
   serviceName: collector-gateway
+  # Annotations du Service LoadBalancer du proxy (type de répartiteur, étiquettes du cloud).
+  serviceAnnotations: {}
   # Namespace des proxys Envoy : seule origine autorisée par les NetworkPolicy.
   proxyNamespace: envoy-gateway-system
   proxyReplicas: 1

@@ -5,6 +5,13 @@
 # Prérequis : labo créé par setup.sh, infrastructure démarrée (pnpm infra:up), jq.
 # Usage : infra/k8s/lab/test-auth.sh
 #
+# Autre cluster (staging sur EKS, voir docs/deploiement-aws.md) : BASE_URL, KEYCLOAK_URL,
+# KEYCLOAK_ADMIN_PASSWORD, NS (namespace des services, défaut collector), KUBE_CONTEXT et,
+# pour un certificat auto-signé, CURL_CA_BUNDLE.
+#
+# Événements : lus sur le RabbitMQ du cluster (RabbitmqCluster du namespace, par un
+# port-forward) s'il en a un, sinon sur celui de docker compose (RABBITMQ_API).
+#
 # L'origine de chaque réponse est contrôlée, pas seulement son code :
 #   - réponse d'Envoy (rejet JWT) : texte brut, sans en-tête x-powered-by ;
 #   - réponse de catalog-service (NestJS/Express) : JSON avec x-powered-by: Express.
@@ -15,10 +22,11 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 GET_TOKEN="${REPO_ROOT}/infra/keycloak/get-token.sh"
 BASE_URL="${BASE_URL:-http://localhost:8080/api/catalog}"
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://localhost:8180}"
-# API de gestion de RabbitMQ (docker compose), pour observer les événements publiés.
-RABBITMQ_API="${RABBITMQ_API:-http://localhost:15673/api}"
-RABBITMQ_AUTH="${RABBITMQ_USER:-collector}:${RABBITMQ_PASSWORD:-collector}"
+NS="${NS:-collector}"
 EVENT_QUEUE="test-auth-$$"
+PORT_FORWARD_PID=""
+# kc <arguments kubectl> : kubectl sur le contexte KUBE_CONTEXT, ou le contexte courant.
+kc() { kubectl ${KUBE_CONTEXT:+--context "${KUBE_CONTEXT}"} "$@"; }
 
 passed=0
 failed=0
@@ -31,8 +39,39 @@ rabbitmq() {
 cleanup() {
   rm -rf "${RESPONSE_DIR}"
   rabbitmq DELETE "/queues/%2F/${EVENT_QUEUE}" >/dev/null 2>&1 || true
+  [[ -z "${PORT_FORWARD_PID}" ]] || kill "${PORT_FORWARD_PID}" 2>/dev/null || true
 }
 trap cleanup EXIT
+
+# API de gestion du RabbitMQ où publient les services, pour observer les événements.
+RMQ_CLUSTER="$(kc -n "${NS}" get rabbitmqcluster -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
+if [[ -n "${RMQ_CLUSTER}" ]]; then
+  # Cluster Operator : identifiants générés dans <cluster>-default-user, API par port-forward.
+  rmq_secret() {
+    kc -n "${NS}" get secret "${RMQ_CLUSTER}-default-user" -o jsonpath="{.data.$1}" | base64 -d
+  }
+  RABBITMQ_AUTH="$(rmq_secret username):$(rmq_secret password)"
+  # Port local libre choisi par kubectl (« :15672 »), relevé dans sa sortie. kubectl est lancé
+  # directement, pas par kc : $! doit désigner son processus pour que cleanup l'arrête.
+  kubectl ${KUBE_CONTEXT:+--context "${KUBE_CONTEXT}"} -n "${NS}" port-forward \
+    "service/${RMQ_CLUSTER}" :15672 >"${RESPONSE_DIR}/port-forward.log" 2>&1 &
+  PORT_FORWARD_PID=$!
+  rmq_port=""
+  for _ in $(seq 1 30); do
+    rmq_port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) .*/\1/p' "${RESPONSE_DIR}/port-forward.log")"
+    [[ -n "${rmq_port}" ]] && break
+    sleep 1
+  done
+  [[ -n "${rmq_port}" ]] || { echo "port-forward vers ${RMQ_CLUSTER} impossible" >&2; exit 1; }
+  RABBITMQ_API="http://localhost:${rmq_port}/api"
+  curl -sf -o /dev/null -u "${RABBITMQ_AUTH}" "${RABBITMQ_API}/overview" ||
+    { echo "API de gestion de ${RMQ_CLUSTER} injoignable" >&2; exit 1; }
+else
+  # RabbitMQ de docker compose.
+  RABBITMQ_API="${RABBITMQ_API:-http://localhost:15673/api}"
+  RABBITMQ_AUTH="${RABBITMQ_USER:-collector}:${RABBITMQ_PASSWORD:-collector}"
+fi
+echo "Événements lus sur ${RMQ_CLUSTER:-le RabbitMQ de docker compose} (${RABBITMQ_API})"
 
 # request <méthode> <chemin> [options curl...] : remplit STATUS, HEADERS, BODY
 request() {
@@ -147,8 +186,15 @@ request POST /articles -H "Authorization: Bearer ${VENDEUR}" -H 'Content-Type: a
   --data "${ARTICLE_JSON}"
 check "jeton vendeur : soumission d'article" 201 service '"status":"SOUMIS"'
 ARTICLE_ID="$(jq -r .id <<<"${BODY}")"
-request GET "/articles/${ARTICLE_ID}"
-check "article soumis absent du catalogue public" 404 service '"statusCode":404'
+# Le catalogue public ne montre l'article qu'une fois approuvé par moderation-service
+# (US-07), avec sa date de publication. Selon la vitesse de la modération, il peut l'être dès
+# la première lecture : on attend la publication (30 s au plus) plutôt que de parier sur 404.
+for _ in $(seq 1 30); do
+  request GET "/articles/${ARTICLE_ID}"
+  [[ "${STATUS}" == "404" ]] || break
+  sleep 1
+done
+check "article soumis publié après modération (US-07)" 200 service '"publishedAt":"[0-9]{4}-'
 
 # Un seul message attendu : celui de l'article accepté (ni le 403 ni le 400 ne publient).
 sleep 1
@@ -171,10 +217,10 @@ echo "Accès direct au service, sans passer par la gateway (NetworkPolicy)"
 # compte l'IP du nouveau pod ; sans elle, même un pod autorisé est refusé.
 # Appel direct au Service, interne au cluster du labo, sans TLS : URL http marquées NOSONAR.
 # shellcheck disable=SC2016 # variables développées dans le pod, pas ici
-DIRECT_CALL_SCRIPT='sleep 8; code=$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "x-user-id: pirate" -H "x-user-roles: WyJhZG1pbiJd" --data "{\"name\":\"\"}" http://catalog-service.collector/categories); echo "$code $?"' # NOSONAR labo sans TLS
+DIRECT_CALL_SCRIPT='sleep 8; code=$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "x-user-id: pirate" -H "x-user-roles: WyJhZG1pbiJd" --data "{\"name\":\"\"}" http://catalog-service.'"${NS}"'/categories); echo "$code $?"' # NOSONAR labo sans TLS
 direct_call() {
   local namespace="$1" labels="${2:-}"
-  local pod_args=(-n "${namespace}" run "auth-direct-$$-${RANDOM}" --rm -i --restart=Never --quiet
+  local pod_args=(${KUBE_CONTEXT:+--context "${KUBE_CONTEXT}"} -n "${namespace}" run "auth-direct-$$-${RANDOM}" --rm -i --restart=Never --quiet
     --image=curlimages/curl:8.17.0)
   if [[ -n "${labels}" ]]; then
     pod_args+=(--labels="${labels}")
@@ -185,9 +231,10 @@ direct_call() {
 # 400 du service, rien n'est écrit).
 control="$(direct_call envoy-gateway-system \
   'app.kubernetes.io/component=proxy,app.kubernetes.io/managed-by=envoy-gateway')"
-# Tout autre pod est refusé (kube-router rejette : curl sort en 7, connexion refusée).
+# Tout autre pod est refusé, sans réponse HTTP : kube-router (k3s) rejette la connexion
+# (curl sort en 7), l'agent du VPC CNI (EKS) ignore les paquets (délai dépassé, 28).
 attacker="$(direct_call default)"
-if [ "${control%% *}" != "000" ] && [ "${attacker}" = "000 7" ]; then
+if [[ "${control%% *}" != "000" && "${attacker}" =~ ^000\ (7|28)$ ]]; then
   passed=$((passed + 1))
   printf '  OK    %-58s témoin %s, autre pod refusé\n' "accès direct réservé aux proxys Envoy" "${control%% *}"
 else

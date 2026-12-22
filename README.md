@@ -20,8 +20,10 @@ collector-shop/
 │   └── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 ├── infra/
 │   ├── docker/postgres/        # Script d'initialisation PostgreSQL
+│   ├── aws/                    # Staging sur EKS : up.sh, down.sh, dépendances (PostgreSQL, Keycloak…)
 │   ├── helm/collector/         # Chart Helm des quatre applications (labo, staging, production)
-│   └── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
+│   ├── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
+│   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
 ├── tests/load/                 # Tests de charge k6
 ├── docs/
 │   ├── adr/                    # Décisions d'architecture
@@ -202,5 +204,5 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
 - **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, SonarCloud, sécurité, build).
-- **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md).
+- **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), l'environnement staging sur EKS (AWS Academy) dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md).
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
