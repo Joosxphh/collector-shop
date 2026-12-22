@@ -5,7 +5,7 @@ Le pipeline est défini dans [`.github/workflows/ci.yml`](../.github/workflows/c
 - sur chaque **pull request** vers `develop` ou `main` ;
 - sur chaque **push** vers `develop` ou `main` (donc après chaque fusion).
 
-Une nouvelle exécution sur la même branche ou la même PR annule la précédente. Une PR n'est fusionnée que si tous les jobs sont verts (voir le flux Git dans le [README](../README.md#flux-git)).
+Une nouvelle exécution sur la même branche ou la même PR annule la précédente. La publication des images sur GHCR fait l'objet d'un workflow à part, [`.github/workflows/images.yml`](../.github/workflows/images.yml), décrit dans [`deploiement.md`](deploiement.md). Une PR n'est fusionnée que si tous les jobs sont verts (voir le flux Git dans le [README](../README.md#flux-git)).
 
 ## Schéma des jobs
 
