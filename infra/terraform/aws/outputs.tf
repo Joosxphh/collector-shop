@@ -17,3 +17,8 @@ output "vpc_id" {
   description = "VPC du cluster (vérification de la destruction)."
   value       = aws_vpc.this.id
 }
+
+output "node_group_name" {
+  description = "Node group managé (attente des nœuds et diagnostic dans up.sh)."
+  value       = aws_eks_node_group.default.node_group_name
+}

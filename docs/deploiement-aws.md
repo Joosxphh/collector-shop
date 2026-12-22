@@ -114,11 +114,11 @@ infra/aws/up.sh                       # IMAGE_TAG=sha-<court> pour une autre ver
 Idempotent, environ 25 minutes la première fois (dont 12 à 15 pour EKS) :
 
 1. vérifie que les quatre images `sha-<SHA court de develop>` sont publiques sur GHCR ;
-2. `terraform apply` (état local `infra/terraform/aws/terraform.tfstate`, ignoré par Git), puis `aws eks update-kubeconfig` (contexte `collector-eks`) ;
+2. `terraform apply` (état local `infra/terraform/aws/terraform.tfstate`, ignoré par Git), puis `aws eks update-kubeconfig` (contexte `collector-eks`), et attend que le nombre de nœuds voulu soit `Ready` (25 minutes au plus, cause affichée si le node group est dégradé, voir [Redémarrage de la session](#redémarrage-de-la-session)) ;
 3. installe local-path-provisioner, metrics-server, Envoy Gateway, cert-manager et le RabbitMQ Cluster Operator (manifestes vérifiés par empreinte SHA-256) ;
 4. génère les mots de passe une fois (Secret `platform-credentials`), puis les Secrets des applications ;
 5. installe la Gateway seule, attend le nom DNS du NLB, émet le certificat ;
-6. déploie PostgreSQL, Mailpit, RabbitMQ et Keycloak ;
+6. supprime les volumes local-path dont le nœud n'existe plus, puis déploie PostgreSQL, Mailpit, RabbitMQ et Keycloak ;
 7. installe le chart `collector` (`values-staging.yaml`, `values-eks.yaml`, adresses publiques), puis vérifie en HTTPS : catalogue, page d'accueil, 401 sans jeton, realm Keycloak.
 
 ### Vérifications
@@ -182,16 +182,35 @@ infra/aws/down.sh
 | KSV-0014 : système de fichiers de Keycloak inscriptible    | Trivy (HIGH, non bloquant) | `kc.sh start` sans image préconstruite écrit dans son répertoire d'installation au démarrage ; une image Keycloak construite (`kc.sh build`) le permettrait     |
 | KSV-0109 : mots de passe dans la ConfigMap `postgres-init` | Trivy (HIGH, non bloquant) | faux positif : le script ne contient que des variables psql, les valeurs viennent du Secret `platform-credentials`                                              |
 
+## Redémarrage de la session
+
+En fin de session, le Learner Lab arrête les instances. Au redémarrage, l'Auto Scaling Group du node group les remplace par de nouvelles, et deux choses peuvent se produire. `up.sh` gère les deux ; il suffit de le relancer.
+
+**Nœuds qui ne démarrent pas** (node group `DEGRADED`, `AsgInstanceLaunchFailures`, « Client.InternalError: Client error on launch »). Constaté le 22 décembre 2026 dans les minutes qui ont suivi un redémarrage de session ; CloudTrail montre la cause :
+
+- le disque racine des nœuds est chiffré par le launch template (`encrypted = true`, gp3 de 40 Gio, clé gérée par AWS `aws/ebs`, pas de `kms_key_id`) ; le chiffrement EBS par défaut du compte est désactivé ;
+- à chaque lancement, l'Auto Scaling Group crée sans erreur les autorisations KMS du volume, mais le rôle interne d'EC2 qui démarre l'instance se voit refuser `kms:Decrypt` sur `aws/ebs` (« no resource-based policy allows ») deux secondes plus tard, et l'instance est arrêtée ;
+- le rôle des nœuds n'intervient pas : `LabEksNodeRole` n'a aucun droit KMS (simulation IAM), et n'en a pas besoin, EC2 déchiffrant le volume avant que le système ne démarre.
+
+Le chiffrement n'est pas en cause en lui-même : une quinzaine de minutes plus tard, sans aucun changement, l'Auto Scaling Group a relancé seul les deux nœuds avec le même launch template. Trois groupes de test lancés au même moment (volume chiffré par `aws/ebs`, chiffré par une clé gérée par le client dont la politique autorise le rôle lié d'Auto Scaling, non chiffré) ont tous démarré. Le chiffrement est donc conservé : une clé gérée par le client n'aurait pas évité ce délai (elle passe aussi par des autorisations KMS) et coûte 1 $ par mois, et retirer le chiffrement affaiblirait la configuration pour un incident passager. `up.sh` attend les nœuds et affiche la cause relevée par EKS pendant que l'Auto Scaling Group retente. S'ils ne sont toujours pas prêts après 25 minutes, consulter les refus KMS dans CloudTrail :
+
+```bash
+aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventSource,AttributeValue=kms.amazonaws.com \
+  --max-results 50 --query 'Events[].CloudTrailEvent' --output text | jq -r 'select(.errorCode) | [.eventTime, .eventName, .errorCode] | @tsv'
+```
+
+**Volumes perdus** : les volumes local-path des nœuds remplacés ont disparu avec leurs disques, et les pods de PostgreSQL et RabbitMQ resteraient en attente d'un nœud qui n'existe plus. `up.sh` supprime ces PVC et PV pour qu'ils soient recréés vides ; PostgreSQL se réinitialise depuis le Secret `platform-credentials`, Keycloak réimporte le realm. Les articles et boutiques créés lors de la session précédente sont perdus.
+
 ## Limites du Learner Lab
 
-| Limite                                             | Effet et parade                                                                                                                                                                                            |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pas de création de rôle IAM ni de fournisseur OIDC | pas d'IRSA ni de Pod Identity : rôles du lab trouvés par motif ; pas de pilote EBS CSI (local-path) ; pas d'AWS Load Balancer Controller (contrôleur de service intégré d'EKS, NLB)                        |
-| Types d'instances limités                          | `t3.large` autorisé, `t3.xlarge` refusé (`run-instances --dry-run`) ; 35 pods au plus par `t3.large` (VPC CNI)                                                                                             |
-| Pas d'autoscaler de nœuds                          | Cluster Autoscaler et Karpenter demandent un rôle IAM dédié : le node group reste au nombre souhaité (2), à changer à la main (`aws eks update-nodegroup-config`)                                          |
-| Session de 4 heures                                | identifiants expirés : `up.sh` et `down.sh` échouent tôt ; relancer la session et recopier les identifiants. Les instances sont arrêtées en fin de session, le plan de contrôle et le NLB restent facturés |
-| Budget limité                                      | environ 0,32 $/h : détruire l'environnement (`down.sh`) après chaque séance                                                                                                                                |
-| Pas de nom de domaine                              | autorité auto-signée, alerte du navigateur ; nom DNS du NLB qui change à chaque recréation                                                                                                                 |
-| `servicequotas:GetServiceQuota` refusé             | quota de vCPU non lisible ; 4 `t3.large` (8 vCPU) sont acceptés                                                                                                                                            |
+| Limite                                             | Effet et parade                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pas de création de rôle IAM ni de fournisseur OIDC | pas d'IRSA ni de Pod Identity : rôles du lab trouvés par motif ; pas de pilote EBS CSI (local-path) ; pas d'AWS Load Balancer Controller (contrôleur de service intégré d'EKS, NLB)                                                                                                                                       |
+| Types d'instances limités                          | `t3.large` autorisé, `t3.xlarge` refusé (`run-instances --dry-run`) ; 35 pods au plus par `t3.large` (VPC CNI)                                                                                                                                                                                                            |
+| Pas d'autoscaler de nœuds                          | Cluster Autoscaler et Karpenter demandent un rôle IAM dédié : le node group reste au nombre souhaité (2), à changer à la main (`aws eks update-nodegroup-config`)                                                                                                                                                         |
+| Session de 4 heures                                | identifiants expirés : `up.sh` et `down.sh` échouent tôt ; relancer la session et recopier les identifiants. Les instances sont arrêtées en fin de session, le plan de contrôle et le NLB restent facturés ; au redémarrage, nœuds remplacés et données perdues ([Redémarrage de la session](#redémarrage-de-la-session)) |
+| Budget limité                                      | environ 0,32 $/h : détruire l'environnement (`down.sh`) après chaque séance                                                                                                                                                                                                                                               |
+| Pas de nom de domaine                              | autorité auto-signée, alerte du navigateur ; nom DNS du NLB qui change à chaque recréation                                                                                                                                                                                                                                |
+| `servicequotas:GetServiceQuota` refusé             | quota de vCPU non lisible ; 4 `t3.large` (8 vCPU) sont acceptés                                                                                                                                                                                                                                                           |
 
 Les comptes de test du realm (`acheteur`, `vendeur`, `admin`, mot de passe identique à l'identifiant) et le client `collector-tests` (grant password) sont importés tels quels : acceptable pour un staging éphémère, à retirer avant tout environnement ouvert.
