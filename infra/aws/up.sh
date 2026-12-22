@@ -397,5 +397,5 @@ cat <<TXT
       KEYCLOAK_ADMIN_PASSWORD=\$(kubectl --context ${CONTEXT} -n <environnement> get secret platform-credentials -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d) \\
       infra/k8s/lab/test-auth.sh
 
-Facturé tant qu'il existe (environ 0,54 \$ par heure avec 4 nœuds) : le détruire avec infra/aws/down.sh.
+Facturé tant qu'il existe (environ 0,55 \$ par heure avec 4 nœuds) : le détruire avec infra/aws/down.sh.
 TXT
