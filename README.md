@@ -35,7 +35,8 @@ collector-shop/
 │   ├── adr/                    # Décisions d'architecture
 │   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
 │   ├── experiments/            # Protocoles d'expérimentation
-│   └── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
+│   ├── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
+│   └── tests/                  # Tests de propriétés : règles, contre-exemples, corrections
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```

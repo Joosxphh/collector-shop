@@ -45,6 +45,7 @@ describe('US-08 : Bloquer les coordonnées personnelles (détection)', () => {
     ['numéro international avant un exposant', 'format 5 m+33 2 39607507²'],
     ['email avant une lettre à accent combinant (réduit)', '1984 Aa@a.aa\u0300'],
     ['email avant un accent combinant', 'Affiche -/ds@h.gy\u0301'],
+    ['numéro séparé d’un chiffre par un accent combinant', 'A0100000000\u0300\u{1d7ce}'],
   ])('COL-33 contre-exemple : %s', (_case, text) => {
     expect(containsPersonalContact(text)).toBe(true);
   });
