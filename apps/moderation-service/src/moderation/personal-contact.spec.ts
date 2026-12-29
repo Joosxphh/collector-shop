@@ -36,6 +36,28 @@ describe('US-08 : Bloquer les coordonnées personnelles (détection)', () => {
     expect(containsPersonalContact(text)).toBe(false);
   });
 
+  // Contre-exemples trouvés par les tests de propriétés (docs/tests/proprietes.md)
+  it.each([
+    ['séparateurs mélangés (réduit)', '010000-0000Affiche de concert'],
+    ['séparateurs mélangés', 'format 60 x 80 cm09211453.03'],
+    ['numéro après un exposant', 'format 5 m²07-91-61-10-29'],
+    ['numéro avant un exposant', 'format 5 m0129001624²'],
+    ['numéro international avant un exposant', 'format 5 m+33 2 39607507²'],
+    ['email avant une lettre à accent combinant (réduit)', '1984 Aa@a.aa\u0300'],
+    ['email avant un accent combinant', 'Affiche -/ds@h.gy\u0301'],
+    ['numéro séparé d’un chiffre par un accent combinant', 'A0100000000\u0300\u{1d7ce}'],
+  ])('COL-33 contre-exemple : %s', (_case, text) => {
+    expect(containsPersonalContact(text)).toBe(true);
+  });
+
+  it.each([
+    'Concert du 06/12/1984 60 x 80 cm',
+    'Concert du 06.12.1984\n60 x 80 cm',
+    'Concert du 06.12.1984, 60 x 80 cm',
+  ])('COL-33 laisse passer une date suivie de dimensions : %j', (text) => {
+    expect(containsPersonalContact(text)).toBe(false);
+  });
+
   it('analyse sans ralentir une description de longueur maximale', () => {
     const start = performance.now();
     for (const pattern of ['a', '@a.', '0', '06 ', '+33 ']) {

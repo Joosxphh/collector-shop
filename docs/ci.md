@@ -89,6 +89,7 @@ flowchart LR
 
 - `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/messaging`, `packages/metrics`, `packages/openapi`) et `vitest run --coverage` dans `apps/web`.
 - Le test d'acceptation d'US-02 (`apps/catalog-service/test/us-02-become-seller.integration.spec.ts`) démarre un Keycloak jetable (Testcontainers) qui importe `infra/keycloak/realm-collector.json` : les droits du compte de service sont ceux du realm réel.
+- Les tests de propriétés de `moderation-service` (fast-check) font partie de ces tests ; règles, contre-exemples et rejeu d'un échec dans [`tests/proprietes.md`](tests/proprietes.md).
 - Le rapporteur lcov est configuré avec `projectRoot: "../.."` (config `jest` de chaque `package.json`) : les chemins des fichiers sont relatifs à la racine du dépôt (`apps/catalog-service/src/...`). Sans cela, SonarCloud ne pourrait pas distinguer `src/app.module.ts` d'un service à l'autre.
 - Les rapports sont publiés en artefact `coverage-lcov` (conservé 14 jours), puis récupérés par le job `sonarcloud`.
 - La configuration de l'analyse est dans [`sonar-project.properties`](../sonar-project.properties) : organisation `joosxphh`, projet `Joosxphh_collector-shop`, sources, tests, chemins des rapports lcov.
