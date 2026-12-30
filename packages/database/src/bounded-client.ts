@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import { DatabaseTimeoutError } from './database-unavailable';
-import { CONNECT_TIMEOUT_MS, remainingMs } from './deadline';
+import { remainingMs } from './deadline';
 
 /**
  * Client pg dont chaque requête a une limite de temps (withDeadline).
@@ -35,9 +35,4 @@ export class BoundedClient extends Client {
       .connection;
     stream.destroy(error);
   }
-}
-
-/** Options TypeORM à ajouter à la configuration PostgreSQL d'un service. */
-export function databaseTimeouts() {
-  return { connectTimeoutMS: CONNECT_TIMEOUT_MS, extra: { Client: BoundedClient } };
 }
