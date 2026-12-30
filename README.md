@@ -30,13 +30,14 @@ collector-shop/
 │   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
 ├── tests/
 │   ├── load/                   # Tests de charge k6
+│   ├── mutation/               # Tests de mutation : ordre des tests, mutants équivalents
 │   └── security/zap/           # Scans OWASP ZAP : règles de la CI, authentification par jeton
 ├── docs/
 │   ├── adr/                    # Décisions d'architecture
 │   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
 │   ├── experiments/            # Protocoles d'expérimentation
 │   ├── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
-│   └── tests/                  # Tests de propriétés : règles, contre-exemples, corrections
+│   └── tests/                  # Tests de propriétés et de mutation : méthode, résultats
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```
@@ -94,19 +95,20 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 ## Commandes utiles
 
-| Commande                                  | Effet                                                                       |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| `pnpm dev`                                | Lance les services et l'application web en mode watch                       |
-| `pnpm build`                              | Construit tous les paquets                                                  |
-| `pnpm test`                               | Lance tous les tests (unitaires et intégration)                             |
-| `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)     |
-| `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                |
-| `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                |
-| `pnpm --filter @collector/web test:e2e`   | Parcours de bout en bout de l'application web (voir ci-dessus)              |
-| `pnpm lint`                               | Analyse ESLint de tout le dépôt                                             |
-| `pnpm format`                             | Formate le code avec Prettier                                               |
-| `pnpm typecheck`                          | Vérifie les types de tous les paquets                                       |
-| `pnpm infra:down`                         | Arrête l'infrastructure (`docker compose down -v` pour effacer les données) |
+| Commande                                  | Effet                                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm dev`                                | Lance les services et l'application web en mode watch                                   |
+| `pnpm build`                              | Construit tous les paquets                                                              |
+| `pnpm test`                               | Lance tous les tests (unitaires et intégration)                                         |
+| `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)                 |
+| `pnpm test:mutation`                      | Tests de mutation du code critique ([`docs/tests/mutation.md`](docs/tests/mutation.md)) |
+| `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                            |
+| `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                            |
+| `pnpm --filter @collector/web test:e2e`   | Parcours de bout en bout de l'application web (voir ci-dessus)                          |
+| `pnpm lint`                               | Analyse ESLint de tout le dépôt                                                         |
+| `pnpm format`                             | Formate le code avec Prettier                                                           |
+| `pnpm typecheck`                          | Vérifie les types de tous les paquets                                                   |
+| `pnpm infra:down`                         | Arrête l'infrastructure (`docker compose down -v` pour effacer les données)             |
 
 ## Événements
 

@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/.next/**',
       '**/coverage/**',
+      '**/.stryker-tmp/**',
+      'reports/**',
       '**/next-env.d.ts',
     ],
   },

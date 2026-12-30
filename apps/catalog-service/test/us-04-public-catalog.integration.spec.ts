@@ -141,5 +141,22 @@ describe('US-04 : Parcourir le catalogue sans compte', () => {
       const { body } = await http().get('/articles').expect(200);
       expect(body.items.map((a: { title: string }) => a.title)).toEqual(['Récent', 'Ancien']);
     });
+
+    it('à date de publication égale, montre d’abord le dernier article créé', async () => {
+      const publishedAt = new Date('2026-06-01');
+      for (const [title, day] of [
+        ['Créé en premier', '2026-01-01'],
+        ['Créé en dernier', '2026-03-01'],
+        ['Créé entre les deux', '2026-02-01'],
+      ]) {
+        await seed.article(shop, figurines, { title, publishedAt, createdAt: new Date(day) });
+      }
+      const { body } = await http().get('/articles').expect(200);
+      expect(body.items.map((a: { title: string }) => a.title)).toEqual([
+        'Créé en dernier',
+        'Créé entre les deux',
+        'Créé en premier',
+      ]);
+    });
   });
 });

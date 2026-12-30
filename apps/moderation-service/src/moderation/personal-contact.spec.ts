@@ -20,6 +20,17 @@ describe('US-08 : Bloquer les coordonnées personnelles (détection)', () => {
     '+33 6 12 34 56 78',
     '+33 (0)6 12 34 56 78',
     '0033 6 12 34 56 78',
+    // Au milieu d'une phrase
+    'Tel 06/12/34/56/78 le soir',
+    'Tel 0033 6 12 34 56 78 le soir',
+    '+33 (0) 6 12 34 56 78',
+    // Un groupe par ligne
+    'Tel\n06\n12\n34\n56\n78',
+    // Chiffres écrits avec des symboles
+    '⓪⑥①②③④⑤⑥⑦⑧',
+    '0\ufe0f\u20e36\ufe0f\u20e31\ufe0f\u20e32\ufe0f\u20e33\ufe0f\u20e34\ufe0f\u20e35\ufe0f\u20e36\ufe0f\u20e37\ufe0f\u20e38\ufe0f\u20e3',
+    // Accolé à une unité, avec des espaces insécables
+    'format 5 m²06\u00a012\u00a034\u00a056\u00a078',
   ])('détecte aussi : %s', (text) => {
     expect(containsPersonalContact(text)).toBe(true);
   });
@@ -32,6 +43,9 @@ describe('US-08 : Bloquer les coordonnées personnelles (détection)', () => {
     'Série de 10 000 exemplaires, n° 1234567890',
     'Vendu par @collector, voir collector.shop',
     'Lot à 45 € + 33 € de port',
+    'Achetée le 06/12/84, jamais exposée',
+    'Prix au choix : 05€12€34€56€78€',
+    'Appareil photo modèle K@2.x, boîte d’origine',
   ])('laisse passer : %s', (text) => {
     expect(containsPersonalContact(text)).toBe(false);
   });

@@ -2,13 +2,14 @@
 const EMAIL = /[^\s@]@(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}/i;
 
 /**
- * Numéro français au format national : 0X suivi de quatre paires de chiffres, toutes séparées
- * de la même façon (06 12 34 56 78, 06/12/34/56/78, 0612345678).
+ * Numéro français au format national, 0X suivi de quatre paires de chiffres, toutes séparées par
+ * une barre oblique ou un même blanc, saut de ligne compris (06/12/34/56/78).
  */
-const NATIONAL_PHONE = /(?<!\d)0[1-9]([\s./-]?)\d{2}(?:\1\d{2}){3}(?!\d)/;
+const NATIONAL_PHONE = /(?<!\d)0[1-9]([\s/])\d{2}(?:\1\d{2}){3}(?!\d)/;
 
 /**
- * Même numéro, séparateurs mélangés (06 12.34-5678). Ni barre oblique ni saut de ligne ici :
+ * Même numéro, sans séparateur ou avec des espaces, points et tirets, mélangés ou non
+ * (0612345678, 06 12 34 56 78, 06 12.34-5678). Ni barre oblique ni saut de ligne ici :
  * une date (06/12/1984 60 x 80 cm) serait prise pour un numéro. Une date écrite avec des
  * points, des tirets ou des espaces et suivie de deux chiffres reste ambiguë : elle est rejetée.
  */

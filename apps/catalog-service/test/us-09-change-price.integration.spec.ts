@@ -120,6 +120,17 @@ describe('US-09 : Modifier le prix et alerter la fraude (catalog-service)', () =
       expect(await bus.settle()).toEqual([]);
     });
 
+    it('répond avec la boutique de l’article, pas celle d’un autre vendeur', async () => {
+      await seed.shop(OTHER_SELLER['x-user-id'], 'Autre boutique');
+      const own = await seed.shop(SELLER['x-user-id'], 'Seconde boutique');
+      const second = await seed.article(own, category);
+
+      const first = await changePrice(SELLER, 9_500).expect(200);
+      expect(first.body.shopName).toBe('Figurines');
+      const other = await changePrice(SELLER, 9_500, second.id).expect(200);
+      expect(other.body.shopName).toBe('Seconde boutique');
+    });
+
     it('refuse un article non publié (409) ou inconnu (404)', async () => {
       const pending = await seed.article(shop, category, { status: ArticleStatus.SOUMIS });
       await changePrice(SELLER, 9_500, pending.id).expect(409);

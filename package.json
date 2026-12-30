@@ -16,16 +16,27 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
+    "test:mutation": "pnpm run --sequential --no-bail \"/^test:mutation:/\"",
+    "test:mutation:auth": "MUTATION_SCOPE=auth stryker run",
+    "test:mutation:rules": "MUTATION_SCOPE=rules stryker run",
+    "test:mutation:moderation": "MUTATION_SCOPE=moderation stryker run",
+    "test:mutation:price": "MUTATION_SCOPE=price stryker run",
+    "test:mutation:shops": "MUTATION_SCOPE=shops stryker run",
+    "test:mutation:articles": "MUTATION_SCOPE=articles stryker run",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@next/eslint-plugin-next": "16.5.2",
+    "@stryker-mutator/core": "10.3.0",
+    "@stryker-mutator/jest-runner": "10.3.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
+    "jest": "^30.5.2",
     "prettier": "^3.10.3",
+    "ts-jest": "^29.4.15",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0"
   }

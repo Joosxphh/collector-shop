@@ -5,12 +5,12 @@ import {
   EventTypes,
   MODERATION_ARTICLES_QUEUE,
 } from '@collector/contracts';
-import { CONSUMER_MAX_ATTEMPTS } from '@collector/messaging';
+import { CONSUMER_MAX_ATTEMPTS, OutboxRelay } from '@collector/messaging';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FraudAlert } from '../src/moderation/fraud-alert.entity';
 import { ModerationDecision } from '../src/moderation/moderation-decision.entity';
-import { AUTOMATIC_MODERATOR, ModerationService } from '../src/moderation/moderation.service';
+import { ModerationService } from '../src/moderation/moderation.service';
 import { ObservedPrice } from '../src/moderation/observed-price.entity';
 import { SUBMITTED_ARTICLES_DLQ } from '../src/moderation/submitted-articles.consumer';
 import {
@@ -79,7 +79,7 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
 
     expect(await resultOf('article.approved', event)).toMatchObject({
       source: 'moderation-service',
-      payload: { articleId: event.payload.articleId, moderatorId: AUTOMATIC_MODERATOR },
+      payload: { articleId: event.payload.articleId, moderatorId: 'moderation-automatique' },
     });
     expect(await repository(ModerationDecision).find()).toEqual([
       expect.objectContaining({
@@ -142,7 +142,7 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
 
     expect((await resultOf('article.rejected', event)).payload).toEqual({
       articleId: event.payload.articleId,
-      moderatorId: AUTOMATIC_MODERATOR,
+      moderatorId: 'moderation-automatique',
       reasons: ['DESCRIPTION_TROP_COURTE'],
     });
     expect(await repository(ObservedPrice).count()).toBe(0);
@@ -179,6 +179,17 @@ describe('US-07 : Contrôle automatique de l’article (moderation-service)', ()
       expect(approvals).toHaveLength(1);
       expect(await repository(ModerationDecision).count()).toBe(1);
       expect(await bus.count(SUBMITTED_ARTICLES_DLQ)).toBe(0);
+    });
+
+    it('annonce la décision sans attendre la scrutation, et rien pour un doublon', async () => {
+      const notify = jest.spyOn(app.get(OutboxRelay), 'notify');
+      const event = submitted();
+      const service = app.get(ModerationService);
+
+      expect(await service.review(event)).toBe('APPROUVE');
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(await service.review(event)).toBe('already-processed');
+      expect(notify).toHaveBeenCalledTimes(1);
     });
 
     it('ne décide qu’une fois si le même message est traité en parallèle', async () => {

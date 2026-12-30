@@ -60,6 +60,27 @@ describe('GET /shops/mine/articles et fiche publique', () => {
     expect(filtered.body.items.map((a: { title: string }) => a.title)).toEqual(['Publié']);
   });
 
+  it('donne accès à tous les articles du vendeur, page par page', async () => {
+    const category = await seed.category('Vinyles');
+    const shop = await seed.shop(SELLER['x-user-id'], 'Vintage 80s');
+    const ids: string[] = [];
+    for (let n = 1; n <= 5; n++) {
+      ids.push((await seed.article(shop, category, { title: `Vinyle ${n}` })).id);
+    }
+
+    const seen: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const { body } = await http()
+        .get('/shops/mine/articles')
+        .query({ page, limit: 2 })
+        .set(SELLER)
+        .expect(200);
+      seen.push(...body.items.map((a: { id: string }) => a.id));
+    }
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen)).toEqual(new Set(ids));
+  });
+
   it('réserve la liste aux vendeurs et contrôle les paramètres', async () => {
     await http().get('/shops/mine/articles').set(BUYER).expect(403);
     await http().get('/shops/mine/articles').expect(401);
