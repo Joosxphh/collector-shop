@@ -1,6 +1,18 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/health/ready": {
+      "get": {
+        "operationId": "ReadinessController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Readiness"]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthController_check",

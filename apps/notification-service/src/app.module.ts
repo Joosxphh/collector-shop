@@ -1,4 +1,5 @@
 import { AuthModule } from '@collector/auth';
+import { DatabaseModule } from '@collector/database';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { notificationDataSourceOptions } from './database/database.config';
@@ -12,6 +13,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
     // NOTIFICATION_DATABASE_URL juste avant de créer l'application.
     TypeOrmModule.forRootAsync({ useFactory: () => notificationDataSourceOptions() }),
     AuthModule,
+    DatabaseModule,
     HealthModule,
     SubscriptionsModule,
     NotificationsModule,

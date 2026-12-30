@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { Article } from '../src/articles/article.entity';
 import { PriceHistory } from '../src/articles/price-history.entity';
 import type { Category } from '../src/categories/category.entity';
 import type { Shop } from '../src/shops/shop.entity';
@@ -108,6 +109,49 @@ describe('US-06 : Soumettre un article', () => {
     expect(JSON.stringify(body.message)).toContain('photoUrls');
     // Et aucun événement n'est publié
     expect(await bus.settle()).toEqual([]);
+  });
+
+  describe('Idempotency-Key (COL-35)', () => {
+    const KEY = '4be0643f-1d98-4c65-8f0a-7b9f3a2d5c11';
+    const submit = (key: string | null, identity = SELLER, body = completeArticle()) => {
+      const call = http().post('/articles').set(identity);
+      return (key === null ? call : call.set('Idempotency-Key', key)).send(body);
+    };
+
+    it('même clé : même réponse, un seul article et un seul événement', async () => {
+      const first = await submit(KEY).expect(201);
+      const second = await submit(KEY).expect(201);
+
+      expect(second.body).toEqual(first.body);
+      expect(await app.get(DataSource).getRepository(Article).count()).toBe(1);
+      expect(await bus.settle()).toHaveLength(1);
+    });
+
+    it('même clé, soumissions simultanées : une seule crée l’article', async () => {
+      const responses = await Promise.all(Array.from({ length: 5 }, () => submit(KEY)));
+
+      expect(responses.map(({ status }) => status)).toEqual([201, 201, 201, 201, 201]);
+      expect(new Set(responses.map(({ body }) => JSON.stringify(body))).size).toBe(1);
+      expect(await app.get(DataSource).getRepository(Article).count()).toBe(1);
+      expect(await bus.settle()).toHaveLength(1);
+    });
+
+    it('autre clé, sans clé ou autre vendeur : un article chacun', async () => {
+      const otherShop = await seed.shop(OTHER_SELLER['x-user-id'], 'Autre boutique');
+      const ids = [
+        await submit(KEY).expect(201),
+        await submit('autre-cle-de-soumission').expect(201),
+        await submit(null).expect(201),
+        await submit(null).expect(201),
+        await submit(KEY, OTHER_SELLER, { ...completeArticle(), shopId: otherShop.id }).expect(201),
+      ].map(({ body }) => body.id);
+      expect(new Set(ids).size).toBe(5);
+    });
+
+    it('refuse une clé mal formée (400)', async () => {
+      const { body } = await submit('trop court').expect(400);
+      expect(JSON.stringify(body.message)).toContain('Idempotency-Key');
+    });
   });
 
   describe('compléments', () => {

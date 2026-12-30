@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -30,7 +31,11 @@ export default async function NewArticlePage() {
           <Link href="/vendeur">{t('needShop')}</Link>
         </p>
       ) : (
-        <ArticleForm shops={shops.map(({ id, name }) => ({ id, name }))} categories={categories} />
+        <ArticleForm
+          shops={shops.map(({ id, name }) => ({ id, name }))}
+          categories={categories}
+          idempotencyKey={randomUUID()}
+        />
       )}
     </>
   );

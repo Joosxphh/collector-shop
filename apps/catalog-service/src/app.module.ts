@@ -1,4 +1,5 @@
 import { AuthModule } from '@collector/auth';
+import { DatabaseModule } from '@collector/database';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ArticlesModule } from './articles/articles.module';
@@ -15,6 +16,7 @@ import { ShopsModule } from './shops/shops.module';
     // d'intégration fixent CATALOG_DATABASE_URL juste avant de créer l'application.
     TypeOrmModule.forRootAsync({ useFactory: () => catalogDataSourceOptions() }),
     AuthModule,
+    DatabaseModule,
     HealthModule,
     CategoriesModule,
     ShopsModule,

@@ -170,19 +170,23 @@ describe('Espace vendeur', () => {
       price: '95,50',
       shipping: '',
       photoUrls: 'https://images.collector.test/1.jpg\nhttps://images.collector.test/2.jpg',
+      idempotencyKey: 'cle-du-formulaire',
     };
     await expect(actions.submitArticleAction(IDLE, form(fields))).rejects.toThrow(
       '/vendeur?soumis=1',
     );
-    expect(catalog.submitArticle).toHaveBeenCalledWith({
-      shopId: 'shop-1',
-      categoryId: 'cat-1',
-      title: 'Vinyle',
-      description: 'Pressage original',
-      priceCents: 9_550,
-      shippingCents: 0,
-      photoUrls: ['https://images.collector.test/1.jpg', 'https://images.collector.test/2.jpg'],
-    });
+    expect(catalog.submitArticle).toHaveBeenCalledWith(
+      {
+        shopId: 'shop-1',
+        categoryId: 'cat-1',
+        title: 'Vinyle',
+        description: 'Pressage original',
+        priceCents: 9_550,
+        shippingCents: 0,
+        photoUrls: ['https://images.collector.test/1.jpg', 'https://images.collector.test/2.jpg'],
+      },
+      'cle-du-formulaire',
+    );
   });
 
   it('renvoie la saisie avec les erreurs, pour ne pas la perdre', async () => {
@@ -200,6 +204,27 @@ describe('Espace vendeur', () => {
         values: { title: 'T' },
       },
     );
+  });
+
+  it('garde la clé d’idempotence du formulaire après une erreur, une nouvelle par page', async () => {
+    catalog.listCategories.mockResolvedValue([{ id: 'cat-1', name: 'Vinyles' }]);
+    const key = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>('input[name=idempotencyKey]')?.value;
+    const { container, rerender } = render(await NewArticlePage());
+    const first = key(container);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    rerender(await NewArticlePage());
+    expect(key(container)).toBe(first);
+    // Page en cache réaffichée (bouton Précédent) : même rendu du serveur, nouvelle clé.
+    const cached = await NewArticlePage();
+    expect(key(render(cached).container)).not.toBe(key(render(cached).container));
+
+    catalog.submitArticle.mockRejectedValue(new ApiError(503, ['Réessayez']));
+    const state = await actions.submitArticleAction(
+      IDLE,
+      form({ title: 'T', price: '1', idempotencyKey: first! }),
+    );
+    expect(state.values?.idempotencyKey).toBe(first);
   });
 
   it('modifie le prix d’un article publié', async () => {

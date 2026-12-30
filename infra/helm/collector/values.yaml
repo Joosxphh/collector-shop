@@ -143,6 +143,8 @@ defaults:
 # ceux exposés par la gateway.
 #   port / portEnv : port d'écoute et variable qui le fixe ;
 #   probePath      : chemin HTTP des sondes (démarrage, vie, disponibilité) ;
+#   readinessPath  : chemin de la sonde de disponibilité, s'il diffère (/health/ready interroge
+#                    PostgreSQL ; la vie n'en dépend pas : redémarrer le pod n'y changerait rien) ;
 #   env            : variables en clair ;
 #   secretEnv      : variables lues dans des Secrets (jamais versionnés), par défaut le Secret
 #                    du nom du service, clé = nom de la variable ;
@@ -159,6 +161,7 @@ services:
     portEnv: CATALOG_SERVICE_PORT
     metrics: true
     probePath: /health
+    readinessPath: /health/ready
     env:
       KEYCLOAK_URL: https://auth.collector-shop.example
       # Identifiant public du rôle vendeur, fixé dans infra/keycloak/realm-collector.json.
@@ -202,6 +205,7 @@ services:
     portEnv: MODERATION_SERVICE_PORT
     metrics: true
     probePath: /health
+    readinessPath: /health/ready
     env: {}
     secretEnv:
       MODERATION_DATABASE_URL: {}
@@ -216,6 +220,7 @@ services:
     portEnv: NOTIFICATION_SERVICE_PORT
     metrics: true
     probePath: /health
+    readinessPath: /health/ready
     env:
       SMTP_HOST: host.k3d.internal
       SMTP_PORT: '1026'

@@ -19,6 +19,10 @@ import { ArticleStatus } from './article-status';
 @Entity({ name: 'articles' })
 @Index('idx_articles_status_category', ['status', 'categoryId'])
 @Index('idx_articles_shop', ['shopId'])
+@Index('uq_articles_idempotency_key', ['sellerId', 'idempotencyKey'], {
+  unique: true,
+  where: '"idempotency_key" IS NOT NULL',
+})
 @Check('ck_articles_price_positive', '"price_cents" > 0')
 @Check('ck_articles_shipping_not_negative', '"shipping_cents" >= 0')
 @Check('ck_articles_has_photo', 'cardinality("photo_urls") >= 1')
@@ -79,6 +83,10 @@ export class Article {
 
   @Column({ name: 'rejection_reasons', type: 'text', array: true, nullable: true })
   rejectionReasons!: string[] | null;
+
+  /** Clé envoyée par le client à la soumission (Idempotency-Key), unique pour un vendeur. */
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 64, nullable: true })
+  idempotencyKey!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

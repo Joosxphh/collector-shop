@@ -1,10 +1,12 @@
 import { type AuthenticatedUser, CurrentUser, Roles } from '@collector/auth';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { Page, PublicArticleResponse, SubmittedArticleResponse } from './article.response';
+import { ApiHeader } from '@nestjs/swagger';
 import { ArticlesService } from './articles.service';
 import { ChangePriceDto } from './dto/change-price.dto';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { ListArticlesQuery } from './dto/list-articles.query';
+import { IdempotencyKey } from './idempotency-key.decorator';
 
 /**
  * US-04 (COL-12) : catalogue public, consultable sans compte.
@@ -22,11 +24,13 @@ export class ArticlesController {
 
   @Post()
   @Roles('vendeur')
+  @ApiHeader({ name: 'Idempotency-Key', required: false })
   submit(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateArticleDto,
+    @IdempotencyKey() idempotencyKey?: string,
   ): Promise<SubmittedArticleResponse> {
-    return this.articles.submit(user, dto);
+    return this.articles.submit(user, dto, idempotencyKey);
   }
 
   @Patch(':id/price')

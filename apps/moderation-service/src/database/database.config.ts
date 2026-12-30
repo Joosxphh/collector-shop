@@ -1,3 +1,4 @@
+import { databaseTimeouts } from '@collector/database';
 import { OutboxEvent } from '@collector/messaging';
 import type { DataSourceOptions } from 'typeorm';
 import { FraudAlert } from '../moderation/fraud-alert.entity';
@@ -35,6 +36,7 @@ export function moderationDataSourceOptions(
     migrationsRun: env.MODERATION_DB_MIGRATIONS_RUN !== 'false',
     synchronize: false,
     installExtensions: false,
+    ...databaseTimeouts(),
     logging: ['error', 'warn', 'migration'],
   };
 }

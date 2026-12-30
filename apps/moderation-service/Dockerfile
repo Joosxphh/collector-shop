@@ -10,6 +10,7 @@ COPY apps/moderation-service/package.json apps/moderation-service/
 # en entier avant l'installation : leur script prepare les compile pendant pnpm install.
 COPY packages/contracts packages/contracts
 COPY packages/messaging packages/messaging
+COPY packages/database packages/database
 COPY packages/metrics packages/metrics
 RUN pnpm install --frozen-lockfile --filter @collector/moderation-service...
 COPY apps/moderation-service apps/moderation-service

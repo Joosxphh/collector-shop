@@ -11,6 +11,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import { CategoriesService } from '../categories/categories.service';
+import { isUniqueViolation } from '../database/postgres-errors';
 import { SERVICE_NAME } from '../service.constants';
 import { Shop } from '../shops/shop.entity';
 import { ShopsService } from '../shops/shops.service';
@@ -103,8 +104,52 @@ export class ArticlesService {
    *    une même transaction (outbox, ADR 0012) : l'événement existe si et seulement si
    *    l'article existe, même si RabbitMQ est indisponible à cet instant.
    * 4. Le relais de l'outbox publie l'événement (prévenu tout de suite après la validation).
+   *
+   * Avec une idempotencyKey, une soumission répétée renvoie l'article déjà créé, sans nouvel
+   * événement. C'est l'index unique qui le garantit : si deux soumissions se croisent, la
+   * seconde attend la validation de la première, puis relit son article.
    */
-  async submit(user: AuthenticatedUser, dto: CreateArticleDto): Promise<SubmittedArticleResponse> {
+  async submit(
+    user: AuthenticatedUser,
+    dto: CreateArticleDto,
+    idempotencyKey?: string,
+  ): Promise<SubmittedArticleResponse> {
+    if (idempotencyKey === undefined) {
+      return this.create(user, dto, null);
+    }
+    const existing = await this.findSubmitted(user.id, idempotencyKey);
+    if (existing) {
+      return existing;
+    }
+    try {
+      return await this.create(user, dto, idempotencyKey);
+    } catch (error) {
+      const winner = isUniqueViolation(error, 'uq_articles_idempotency_key')
+        ? await this.findSubmitted(user.id, idempotencyKey)
+        : null;
+      if (!winner) {
+        throw error;
+      }
+      return winner;
+    }
+  }
+
+  private async findSubmitted(
+    sellerId: string,
+    idempotencyKey: string,
+  ): Promise<SubmittedArticleResponse | null> {
+    const article = await this.articles.findOne({
+      where: { sellerId, idempotencyKey },
+      relations: { shop: true },
+    });
+    return article && toSubmittedArticle(article);
+  }
+
+  private async create(
+    user: AuthenticatedUser,
+    dto: CreateArticleDto,
+    idempotencyKey: string | null,
+  ): Promise<SubmittedArticleResponse> {
     const shop = await this.shops.getOwnedShop(dto.shopId, user.id);
     if (!(await this.categories.exists(dto.categoryId))) {
       throw new BadRequestException(['categoryId : catégorie inconnue']);
@@ -123,6 +168,7 @@ export class ArticlesService {
           photoUrls: dto.photoUrls,
           status: ArticleStatus.SOUMIS,
           publishedAt: null,
+          idempotencyKey,
         }),
       );
       await manager.save(
