@@ -1,0 +1,93 @@
+# Étage de nuit de l'intégration continue (documentation : docs/tests/mutation.md).
+#
+# Contrôles trop longs pour chaque pull request. Un échec ne bloque aucune fusion : il signale
+# au matin une régression de la qualité des tests.
+#   mutation   : StrykerJS sur le code critique, seuil de 85 % par périmètre
+#   k6         : test de charge sur la pile locale        } prévus, désactivés tant que leur
+#   resilience : pannes injectées dans la pile locale      } contenu n'est pas branché
+#
+# GitHub ne lance un workflow planifié que depuis la branche par défaut du dépôt.
+# Les actions sont figées sur un SHA de commit (version en commentaire), comme dans ci.yml.
+name: Nuit
+
+on:
+  schedule:
+    # 02:17 UTC : hors de l'heure ronde, où GitHub retarde les exécutions planifiées.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  mutation:
+    name: Mutation (${{ matrix.scope }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      # Un périmètre sous le seuil n'empêche pas de connaître le score des autres.
+      fail-fast: false
+      matrix:
+        # Périmètres définis dans stryker.config.mjs.
+        scope: [auth, rules, moderation, price, shops, articles]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      # Échec sous 85 % (thresholds.break). PostgreSQL et RabbitMQ : Testcontainers.
+      - name: Tests de mutation (StrykerJS)
+        run: pnpm run "test:mutation:${SCOPE}"
+        env:
+          SCOPE: ${{ matrix.scope }}
+      # Publié même sous le seuil : c'est là qu'il sert, pour lire les mutants survivants.
+      - name: Rapport de mutation (HTML et JSON)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.scope }}
+          path: reports/mutation
+          if-no-files-found: error
+          retention-days: 30
+
+  # À brancher : pile locale (apps/web/e2e/stack.sh), articles publiés, puis
+  # tests/load/catalogue.js. Pour l'activer, remplacer l'étape ci-dessous et créer la variable
+  # de dépôt NIGHTLY_K6=true. Tant qu'elle n'existe pas, le job est ignoré ; activé sans
+  # contenu, il échoue : jamais de vert sans test.
+  k6:
+    name: Charge (k6, pile locale)
+    if: vars.NIGHTLY_K6 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: À brancher
+        run: |
+          echo "::error::Job k6 activé mais pas encore branché (voir .github/workflows/nightly.yml)"
+          exit 1
+
+  # À brancher : arrêt de RabbitMQ, de PostgreSQL et d'un service pendant un parcours, sur la
+  # pile locale (protocole de docs/experiments/col-30-rabbitmq-kubernetes.md). Activation :
+  # variable de dépôt NIGHTLY_RESILIENCE=true, même principe que k6.
+  resilience:
+    name: Résilience (pannes injectées)
+    if: vars.NIGHTLY_RESILIENCE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: À brancher
+        run: |
+          echo "::error::Job résilience activé mais pas encore branché (voir .github/workflows/nightly.yml)"
+          exit 1
