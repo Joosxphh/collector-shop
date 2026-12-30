@@ -52,6 +52,11 @@ export class EventBus {
     return bus;
   }
 
+  /** Adresse du broker vue des autres conteneurs (Toxiproxy). */
+  get address(): string {
+    return `${this.container.getIpAddress('bridge')}:5672`;
+  }
+
   /** Publie un événement sur collector.events, comme le ferait un autre service. */
   async publish(event: CollectorEvent | { type: string; [key: string]: unknown }): Promise<void> {
     await this.publishRaw(event.type, Buffer.from(JSON.stringify(event)));

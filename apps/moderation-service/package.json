@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@collector/contracts": "workspace:*",
+    "@collector/database": "workspace:*",
     "@collector/messaging": "workspace:*",
     "@collector/metrics": "workspace:*",
     "@nestjs/common": "^11.2.12",

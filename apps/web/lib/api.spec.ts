@@ -46,6 +46,12 @@ describe('api', () => {
     });
   });
 
+  it('transmet la clé d’idempotence', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 201 }));
+    await api('/api/catalog/articles', { method: 'POST', body: {}, idempotencyKey: 'cle' });
+    expect(fetchMock.mock.lastCall?.[1].headers).toMatchObject({ 'Idempotency-Key': 'cle' });
+  });
+
   it('demande la connexion sans session, ou si la gateway refuse le jeton', async () => {
     getAccessToken.mockResolvedValueOnce(null);
     await expect(api('/x', { auth: true, returnTo: '/vendeur' })).rejects.toThrow(

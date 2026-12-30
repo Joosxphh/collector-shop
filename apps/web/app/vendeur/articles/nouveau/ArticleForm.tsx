@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { FormMessages } from '@/components/FormMessages';
 import { SubmitButton } from '@/components/SubmitButton';
 import { IDLE } from '@/lib/action-state';
@@ -20,12 +20,32 @@ function Required() {
 }
 
 /** US-06 : formulaire de soumission d'un article. */
-export function ArticleForm({ shops, categories }: { shops: Option[]; categories: Option[] }) {
+export function ArticleForm({
+  shops,
+  categories,
+  idempotencyKey,
+}: {
+  shops: Option[];
+  categories: Option[];
+  /** Clé de départ, générée avec la page (formulaire utilisable sans JavaScript). */
+  idempotencyKey: string;
+}) {
   const [state, action] = useActionState(submitArticleAction, IDLE);
+  // Une clé par ouverture du formulaire, renvoyée telle quelle à chaque nouvel essai. Celle de
+  // la page ne suffit pas : le bouton Précédent réaffiche la page en cache, et un second article
+  // envoyé avec la clé du premier serait ignoré.
+  const [key, setKey] = useState(idempotencyKey);
+  useEffect(() => {
+    // Absente hors contexte sécurisé (HTTP, sauf localhost) : la clé de la page reste utilisée.
+    if (typeof crypto.randomUUID === 'function') {
+      setKey(crypto.randomUUID());
+    }
+  }, []);
   const value = (name: string) => state.values?.[name];
   return (
     <form action={action} className="panel stack">
       <FormMessages state={state} id="erreurs" />
+      <input type="hidden" name="idempotencyKey" value={value('idempotencyKey') ?? key} readOnly />
       <p className="field">
         <label htmlFor="shopId">
           {t('shop')}

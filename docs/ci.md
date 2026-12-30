@@ -93,7 +93,7 @@ flowchart LR
 
 ### Couverture et SonarCloud
 
-- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/messaging`, `packages/metrics`, `packages/openapi`) et `vitest run --coverage` dans `apps/web`.
+- `pnpm test:cov` lance `jest --coverage` dans chaque paquet qui a des tests (`apps/catalog-service`, `apps/moderation-service`, `apps/notification-service`, `packages/auth`, `packages/contracts`, `packages/database`, `packages/messaging`, `packages/metrics`, `packages/openapi`) et `vitest run --coverage` dans `apps/web`.
 - Le test d'acceptation d'US-02 (`apps/catalog-service/test/us-02-become-seller.integration.spec.ts`) démarre un Keycloak jetable (Testcontainers) qui importe `infra/keycloak/realm-collector.json` : les droits du compte de service sont ceux du realm réel.
 - Les tests de propriétés de `moderation-service` (fast-check) font partie de ces tests ; règles, contre-exemples et rejeu d'un échec dans [`tests/proprietes.md`](tests/proprietes.md).
 - Le rapporteur lcov est configuré avec `projectRoot: "../.."` (config `jest` de chaque `package.json`) : les chemins des fichiers sont relatifs à la racine du dépôt (`apps/catalog-service/src/...`). Sans cela, SonarCloud ne pourrait pas distinguer `src/app.module.ts` d'un service à l'autre.
@@ -119,7 +119,17 @@ flowchart LR
 
 ### Étage de nuit
 
-Un workflow à part, [`nightly.yml`](../.github/workflows/nightly.yml), lance chaque nuit les tests de mutation (StrykerJS) du code critique, avec un seuil de 85 % par périmètre. Il ne bloque pas les PR. Méthode, scores et jobs à venir dans [`tests/mutation.md`](tests/mutation.md).
+Un workflow à part, [`nightly.yml`](../.github/workflows/nightly.yml), lance chaque nuit les contrôles trop longs pour une PR. Il ne bloque aucune fusion.
+
+| Job          | Contrôle                                                                                                                | Échec si                                        | Activation                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------- |
+| `mutation`   | Tests de mutation (StrykerJS) du code critique ([`tests/mutation.md`](tests/mutation.md))                               | un périmètre est sous 85 %                      | toujours                           |
+| `resilience` | Pannes de PostgreSQL, RabbitMQ et SMTP injectées par Toxiproxy ([`tests/resilience.md`](tests/resilience.md))           | un comportement attendu n'est pas tenu          | variable `NIGHTLY_RESILIENCE=true` |
+| `k6`         | Charge du catalogue jusqu'à 100 utilisateurs sur la pile de bout en bout ([`catalogue.js`](../tests/load/catalogue.js)) | p95 d'au moins 300 ms, ou 1 % d'erreurs ou plus | variable `NIGHTLY_K6=true`         |
+
+Pour `k6`, l'application web tourne en deux processus, comme les deux pods au minimum dans le cluster : un seul processus Next.js sature sur 100 utilisateurs (p95 de 521 ms sur le poste de développement, alors que l'API répond en moins de 60 ms).
+
+Les variables sont celles du dépôt (`gh variable set`). GitHub ne lance un workflow planifié que depuis la branche par défaut, `develop` ; pour une autre branche : `gh workflow run nightly.yml --ref <branche>`.
 
 ### Bonnes pratiques appliquées
 
@@ -138,6 +148,8 @@ pnpm test:contract                                  # contracts
 pnpm build                                          # build
 apps/web/e2e/stack.sh up && pnpm --filter @collector/web test:e2e   # e2e (puis stack.sh down)
 pnpm --filter @collector/web test:zap                                # scan ZAP, même pile (Docker)
+pnpm test:resilience                                # résilience, étage de nuit (Docker)
+pnpm --filter @collector/web test:load               # charge k6, étage de nuit (même pile que e2e)
 pnpm audit --audit-level critical                   # security (dépendances)
 docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
 docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --severity CRITICAL --exit-code 1 /src

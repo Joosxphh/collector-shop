@@ -17,6 +17,7 @@ collector-shop/
 ├── packages/
 │   ├── auth/                   # Identité transmise par la gateway et contrôle des rôles (services NestJS)
 │   ├── contracts/              # Constantes et types des événements RabbitMQ
+│   ├── database/               # Délais PostgreSQL, réponses 503, sonde /health/ready (services NestJS)
 │   ├── messaging/              # Connexion RabbitMQ, outbox et consommateurs (services NestJS)
 │   ├── metrics/                # Métriques Prometheus des requêtes HTTP (services NestJS)
 │   └── openapi/                # Description OpenAPI des services, générée hors ligne (scan ZAP)
@@ -30,6 +31,7 @@ collector-shop/
 │   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
 ├── pacts/                      # Contrats des événements entre services (Pact, générés)
 ├── tests/
+│   ├── resilience/             # Tests de résilience : configuration Jest (pannes Toxiproxy)
 │   ├── load/                   # Tests de charge k6
 │   ├── contract/               # Tests de contrat : configuration Jest, aides Pact
 │   ├── mutation/               # Tests de mutation : ordre des tests, mutants équivalents
@@ -39,7 +41,7 @@ collector-shop/
 │   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
 │   ├── experiments/            # Protocoles d'expérimentation
 │   ├── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
-│   └── tests/                  # Tests de propriétés, de mutation et de contrat : méthode, résultats
+│   └── tests/                  # Tests de propriétés, de mutation, de contrat et de résilience : méthode, résultats
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```
@@ -97,21 +99,22 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 
 ## Commandes utiles
 
-| Commande                                  | Effet                                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm dev`                                | Lance les services et l'application web en mode watch                                   |
-| `pnpm build`                              | Construit tous les paquets                                                              |
-| `pnpm test`                               | Lance tous les tests (unitaires et intégration)                                         |
-| `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)                 |
-| `pnpm test:contract`                      | Tests de contrat des événements ([`docs/tests/contrats.md`](docs/tests/contrats.md))    |
-| `pnpm test:mutation`                      | Tests de mutation du code critique ([`docs/tests/mutation.md`](docs/tests/mutation.md)) |
-| `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                            |
-| `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                            |
-| `pnpm --filter @collector/web test:e2e`   | Parcours de bout en bout de l'application web (voir ci-dessus)                          |
-| `pnpm lint`                               | Analyse ESLint de tout le dépôt                                                         |
-| `pnpm format`                             | Formate le code avec Prettier                                                           |
-| `pnpm typecheck`                          | Vérifie les types de tous les paquets                                                   |
-| `pnpm infra:down`                         | Arrête l'infrastructure (`docker compose down -v` pour effacer les données)             |
+| Commande                                  | Effet                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                | Lance les services et l'application web en mode watch                                          |
+| `pnpm build`                              | Construit tous les paquets                                                                     |
+| `pnpm test`                               | Lance tous les tests (unitaires et intégration)                                                |
+| `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)                        |
+| `pnpm test:contract`                      | Tests de contrat des événements ([`docs/tests/contrats.md`](docs/tests/contrats.md))           |
+| `pnpm test:resilience`                    | Tests de résilience, pannes injectées ([`docs/tests/resilience.md`](docs/tests/resilience.md)) |
+| `pnpm test:mutation`                      | Tests de mutation du code critique ([`docs/tests/mutation.md`](docs/tests/mutation.md))        |
+| `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                                   |
+| `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                                   |
+| `pnpm --filter @collector/web test:e2e`   | Parcours de bout en bout de l'application web (voir ci-dessus)                                 |
+| `pnpm lint`                               | Analyse ESLint de tout le dépôt                                                                |
+| `pnpm format`                             | Formate le code avec Prettier                                                                  |
+| `pnpm typecheck`                          | Vérifie les types de tous les paquets                                                          |
+| `pnpm infra:down`                         | Arrête l'infrastructure (`docker compose down -v` pour effacer les données)                    |
 
 ## Événements
 
@@ -140,6 +143,8 @@ Le paquet `@collector/messaging` (`packages/messaging`, [ADR 0013](docs/adr/0013
 
 Le paquet `@collector/auth` (`packages/auth`, [ADR 0014](docs/adr/0014-identite-partagee-et-notifications.md)) leur fournit l'identité transmise par la gateway et le contrôle des rôles (`@Roles`).
 
+Le paquet `@collector/database` (`packages/database`) limite leur attente de PostgreSQL : si la base est lente ou muette, l'API répond 503 en moins de 5 secondes et `GET /health/ready` échoue ([`docs/tests/resilience.md`](docs/tests/resilience.md)).
+
 Le paquet `@collector/metrics` (`packages/metrics`) mesure leurs requêtes HTTP (durée, route, code de réponse) pour Prometheus, sur le port `METRICS_PORT` posé par le chart Helm ; sans cette variable, en développement local, il n'ouvre rien ([`docs/observabilite.md`](docs/observabilite.md)).
 
 Après une modification d'un paquet de `packages/`, relancer leur compilation : `pnpm --filter "./packages/*" build`.
@@ -163,6 +168,10 @@ Les files de moderation-service et de notification-service sont aussi déclarée
 | Prix inférieur à 3 fois la médiane des prix de la catégorie | `article.review_required` et `fraud.alert` (`PRIX_ANORMAL`) |
 
 Un rejet porte tous ses motifs et l'emporte sur la mise en revue. La médiane est calculée sur les prix des articles approuvés ; le contrôle du prix ne s'applique qu'à partir de 5 articles approuvés dans la catégorie (`MODERATION_MIN_APPROVED_ARTICLES`).
+
+### Soumission répétée (COL-35)
+
+`POST /articles` accepte un en-tête facultatif `Idempotency-Key` (16 à 64 lettres, chiffres, tirets ou tirets bas), unique par vendeur. Une soumission répétée avec la même clé reçoit l'article déjà créé, sans en créer un second. L'application web en génère une par formulaire.
 
 ### Changement de prix et fraude (US-09)
 

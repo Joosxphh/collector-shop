@@ -1,3 +1,4 @@
+import { databaseTimeouts } from '@collector/database';
 import type { DataSourceOptions } from 'typeorm';
 import { Email } from '../emails/email.entity';
 import { Notification } from '../notifications/notification.entity';
@@ -36,6 +37,7 @@ export function notificationDataSourceOptions(
     migrationsRun: env.NOTIFICATION_DB_MIGRATIONS_RUN !== 'false',
     synchronize: false,
     installExtensions: false,
+    ...databaseTimeouts(),
     logging: ['error', 'warn', 'migration'],
   };
 }

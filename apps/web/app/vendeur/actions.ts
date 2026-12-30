@@ -57,6 +57,8 @@ export async function submitArticleAction(
 ): Promise<ActionState> {
   const priceCents = parseEuros(text(form, 'price'));
   const shippingCents = parseEuros(text(form, 'shipping') || '0');
+  // Clé propre à ce formulaire : un nouvel envoi après une erreur ne crée pas de second article.
+  const idempotencyKey = text(form, 'idempotencyKey') || undefined;
   const errors = [
     ...(priceCents === null ? [t('invalidAmount', { field: t('price') })] : []),
     ...(shippingCents === null ? [t('invalidAmount', { field: t('shipping') })] : []),
@@ -65,17 +67,20 @@ export async function submitArticleAction(
     return { ...failure(...errors), values: formValues(form) };
   }
   try {
-    await submitArticle({
-      shopId: text(form, 'shopId'),
-      categoryId: text(form, 'categoryId'),
-      title: text(form, 'title'),
-      description: text(form, 'description'),
-      priceCents,
-      shippingCents,
-      photoUrls: text(form, 'photoUrls')
-        .split(/\s+/)
-        .filter((url) => url.length > 0),
-    });
+    await submitArticle(
+      {
+        shopId: text(form, 'shopId'),
+        categoryId: text(form, 'categoryId'),
+        title: text(form, 'title'),
+        description: text(form, 'description'),
+        priceCents,
+        shippingCents,
+        photoUrls: text(form, 'photoUrls')
+          .split(/\s+/)
+          .filter((url) => url.length > 0),
+      },
+      idempotencyKey,
+    );
   } catch (error) {
     return { ...toFailure(error, common('errorText')), values: formValues(form) };
   }

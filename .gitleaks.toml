@@ -7,3 +7,8 @@ useDefault = true
 description = "Identifiant public du rôle vendeur, fixé dans infra/keycloak/realm-collector.json (US-02) : un UUID, pas un secret."
 regexTarget = "match"
 regexes = ['''KEYCLOAK_SELLER_ROLE_ID['"]?\s*[:=]\s*['"]?7c0e5a52-6f0b-4d0c-9a55-0f5b1c7d2e10''']
+
+[[allowlists]]
+description = "Clé d'idempotence d'exemple dans un test (COL-35) : un UUID inventé, pas un secret."
+regexTarget = "match"
+regexes = ['''KEY = '4be0643f-1d98-4c65-8f0a-7b9f3a2d5c11''']

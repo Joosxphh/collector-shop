@@ -105,7 +105,7 @@ spec:
             {{- toYaml $probes.liveness | nindent 12 }}
           readinessProbe:
             httpGet:
-              path: {{ $svc.probePath }}
+              path: {{ $svc.readinessPath | default $svc.probePath }}
               port: http
             {{- toYaml $probes.readiness | nindent 12 }}
           resources:

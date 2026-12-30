@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { type DataSource, type EntityManager, QueryFailedError, type Repository } from 'typeorm';
 import type { CategoriesService } from '../categories/categories.service';
 import { Shop } from '../shops/shop.entity';
 import type { ShopsService } from '../shops/shops.service';
@@ -132,6 +132,68 @@ describe('ArticlesService', () => {
       shops.getOwnedShop.mockResolvedValue(
         Object.assign(new Shop(), { id: 'shop-1', sellerId: 'vendeur-1' }),
       );
+    });
+
+    describe('clé d’idempotence (COL-35)', () => {
+      const existing = Object.assign(new Article(), {
+        id: 'a-existant',
+        sellerId: 'vendeur-1',
+        status: ArticleStatus.PUBLIE,
+        shop: Object.assign(new Shop(), { name: 'Vintage 80s' }),
+      });
+      const violation = (constraint: string) =>
+        new QueryFailedError(
+          'INSERT',
+          [],
+          Object.assign(new Error('doublon'), { code: '23505', constraint }),
+        );
+      const failWith = (error: Error) =>
+        jest.mocked(dataSource.transaction).mockRejectedValue(error);
+
+      it('enregistre la clé avec l’article, null sans clé', async () => {
+        repository.findOne.mockResolvedValue(null);
+        await service.submit(seller, dto, 'cle-1');
+        expect(repository.findOne).toHaveBeenCalledWith({
+          where: { sellerId: 'vendeur-1', idempotencyKey: 'cle-1' },
+          relations: { shop: true },
+        });
+        expect(saved[0]).toMatchObject({ idempotencyKey: 'cle-1' });
+
+        saved.length = 0;
+        repository.findOne.mockClear();
+        await service.submit(seller, dto);
+        expect(saved[0]).toMatchObject({ idempotencyKey: null });
+        expect(repository.findOne).not.toHaveBeenCalled();
+      });
+
+      it('renvoie l’article déjà créé sans rien enregistrer ni publier', async () => {
+        repository.findOne.mockResolvedValue(existing);
+        expect(await service.submit(seller, dto, 'cle-1')).toMatchObject({
+          id: 'a-existant',
+          shopName: 'Vintage 80s',
+        });
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+        expect(relay.notify).not.toHaveBeenCalled();
+      });
+
+      it('renvoie l’article de la soumission concurrente arrivée la première', async () => {
+        repository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
+        failWith(violation('uq_articles_idempotency_key'));
+        expect(await service.submit(seller, dto, 'cle-1')).toMatchObject({ id: 'a-existant' });
+      });
+
+      it('transmet toute autre erreur telle quelle', async () => {
+        repository.findOne.mockResolvedValueOnce(null).mockResolvedValue(existing);
+        const other = violation('pk_articles');
+        failWith(other);
+        await expect(service.submit(seller, dto, 'cle-1')).rejects.toBe(other);
+
+        // Violation de la clé, mais article introuvable (supprimé entre-temps).
+        const orphan = violation('uq_articles_idempotency_key');
+        repository.findOne.mockReset().mockResolvedValue(null);
+        failWith(orphan);
+        await expect(service.submit(seller, dto, 'cle-1')).rejects.toBe(orphan);
+      });
     });
 
     it('enregistre l’article au statut SOUMIS et son prix initial dans une transaction', async () => {

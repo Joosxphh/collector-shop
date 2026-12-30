@@ -32,6 +32,11 @@ export class Mailpit {
     return { host: this.container.getHost(), port: this.container.getMappedPort(1025) };
   }
 
+  /** Adresse SMTP vue des autres conteneurs (Toxiproxy). */
+  get address(): string {
+    return `${this.container.getIpAddress('bridge')}:1025`;
+  }
+
   async received(): Promise<ReceivedEmail[]> {
     const { messages } = (await (await this.api('/messages')).json()) as {
       messages: MailpitMessage[];

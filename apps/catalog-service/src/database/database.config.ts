@@ -1,3 +1,4 @@
+import { databaseTimeouts } from '@collector/database';
 import type { DataSourceOptions } from 'typeorm';
 import { CATALOG_ENTITIES } from './catalog.entities';
 import { CATALOG_MIGRATIONS } from './migrations';
@@ -34,6 +35,7 @@ export function catalogDataSourceOptions(env: NodeJS.ProcessEnv = process.env): 
     synchronize: false,
     // catalog_user n'a pas le droit de créer d'extension ; les UUID sont générés par l'application.
     installExtensions: false,
+    ...databaseTimeouts(),
     logging: ['error', 'warn', 'migration'],
   };
 }

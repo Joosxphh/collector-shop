@@ -5,6 +5,7 @@ import { CreateOutbox1797600000000 } from './1797600000000-CreateOutbox';
 import { AddArticleModeration1797700000000 } from './1797700000000-AddArticleModeration';
 import { RejectionReasons1797800000000 } from './1797800000000-RejectionReasons';
 import { SellerCharters1797900000000 } from './1797900000000-SellerCharters';
+import { ArticleIdempotencyKey1798200000000 } from './1798200000000-ArticleIdempotencyKey';
 
 /** Migrations versionnées, dans l'ordre d'application. */
 export const CATALOG_MIGRATIONS = [
@@ -15,4 +16,5 @@ export const CATALOG_MIGRATIONS = [
   AddArticleModeration1797700000000,
   RejectionReasons1797800000000,
   SellerCharters1797900000000,
+  ArticleIdempotencyKey1798200000000,
 ];

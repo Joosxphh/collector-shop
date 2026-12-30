@@ -95,8 +95,14 @@ export const listMyArticles = (page = 1) =>
     returnTo: '/vendeur',
   });
 
-export const submitArticle = (article: NewArticle) =>
-  api<SellerArticle>(`${CATALOG}/articles`, { method: 'POST', auth: true, body: article });
+/** idempotencyKey : la même pour chaque envoi d'un même formulaire, un seul article est créé. */
+export const submitArticle = (article: NewArticle, idempotencyKey?: string) =>
+  api<SellerArticle>(`${CATALOG}/articles`, {
+    method: 'POST',
+    auth: true,
+    body: article,
+    idempotencyKey,
+  });
 
 export const changePrice = (id: string, priceCents: number) =>
   api<SellerArticle>(`${CATALOG}/articles/${id}/price`, {

@@ -18,6 +18,8 @@ export interface ApiOptions {
   body?: unknown;
   /** Appel authentifié : jeton de l'utilisateur, connexion demandée s'il n'en a pas. */
   auth?: boolean;
+  /** Clé d'idempotence : la même requête répétée n'est exécutée qu'une fois. */
+  idempotencyKey?: string;
   /** Page à rouvrir après la connexion. */
   returnTo?: string;
 }
@@ -42,6 +44,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
+  }
+  if (options.idempotencyKey) {
+    headers['Idempotency-Key'] = options.idempotencyKey;
   }
   const response = await fetch(`${config().gatewayUrl}${path}`, {
     method: options.method ?? 'GET',
