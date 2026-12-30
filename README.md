@@ -37,6 +37,7 @@ collector-shop/
 │   ├── mutation/               # Tests de mutation : ordre des tests, mutants équivalents
 │   └── security/zap/           # Scans OWASP ZAP : règles de la CI, authentification par jeton
 ├── docs/
+│   ├── strategie-de-test.md    # Stratégie de test (risques, niveaux, pipeline) et plan de la v1.0.0
 │   ├── adr/                    # Décisions d'architecture
 │   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
 │   ├── experiments/            # Protocoles d'expérimentation
@@ -229,6 +230,7 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
 - **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, contrats, SonarCloud, sécurité, build).
+- **Tests** : risques, niveaux, outils, traçabilité et plan de test de la v1.0.0 dans [`docs/strategie-de-test.md`](docs/strategie-de-test.md).
 - **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), les environnements staging et production sur EKS (AWS Academy), déployés par Argo CD, dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md), leur supervision et le test de charge dans le cluster dans [`docs/observabilite.md`](docs/observabilite.md).
 - **Sécurité applicative** : scans OWASP ZAP du staging (application et API authentifiées), corrections, justifications et plan de remédiation dans [`docs/security/zap.md`](docs/security/zap.md) ; un scan baseline bloque la CI sur les alertes High.
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.
