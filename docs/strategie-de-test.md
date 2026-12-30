@@ -47,7 +47,7 @@ Dans des microservices, les défauts se logent surtout **entre** les composants 
 | ---------------------------------------------- | ------ | -------------------- |
 | Unitaires, services et messagerie              | 279    | 18 s                 |
 | **Intégration, services et messagerie**        | 142    | **174 s**            |
-| Unitaires, application web et paquets partagés | 180    | non cumulée          |
+| Unitaires, application web et paquets partagés | 184    | non cumulée          |
 | Contrat                                        | 11     | moins de 10 s        |
 | Bout en bout                                   | 9      | 17 s, en CI          |
 
@@ -192,7 +192,7 @@ ESLint, TypeScript, SonarCloud, Gitleaks et Trivy sont des contrôles statiques,
 | **R6**  | Mutation de la modération et des prix                             | Intégration            | Nuit            | 86 % et 73 % → 100 %                                                                                    |
 | **R7**  | k6, montée à 100 utilisateurs                                     | Système                | Nuit            | p95 de 87 ms, 0 % d'erreurs                                                                             |
 | **R7**  | Même scénario sur EKS, passage à l'échelle compris                | Système                | Avant livraison | p95 de 113 ms dans le cluster, 214 ms depuis la France ; 2 → 5 pods en 1 min 45                         |
-| **R8**  | PostgreSQL lent ou muet                                           | Intégration systèmes   | Nuit            | 503 en 3,0 s (aucune réponse en 12 s avant) ; sonde en échec en 1,0 s                                   |
+| **R8**  | PostgreSQL lent ou muet                                           | Intégration systèmes   | Nuit            | 503 en 4,0 s (aucune réponse en 12 s avant) ; sonde en échec en 1,0 s                                   |
 | **R8**  | SMTP coupé ou muet                                                | Intégration systèmes   | Nuit            | 15 notifications enregistrées en 1,3 s au plus, 15 emails envoyés au retour                             |
 | **R9**  | Neuf parcours Playwright, dont clavier                            | Système                | PR              | 9 sur 9 en 17 s                                                                                         |
 | **R9**  | Règles WCAG 2.1 A et AA (axe), dans les parcours                  | Système                | PR              | Aucune violation détectée                                                                               |
@@ -227,7 +227,7 @@ ESLint, TypeScript, SonarCloud, Gitleaks et Trivy sont des contrôles statiques,
 | Nuit verte sur le code livré (mutation ≥ 85 %, résilience, charge)      | Atteint sur la branche COL-35, fusionnée depuis ; à confirmer sur `develop`                     |
 | Charge sur staging : p95 < 300 ms, erreurs < 1 %                        | **À refaire** : dernière mesure le 22 décembre, avant les limites de temps et la nouvelle sonde |
 | ZAP sur staging sans alerte High non justifiée ; `test-auth.sh` complet | **À refaire** : dernier passage le 22 décembre                                                  |
-| Aucune anomalie bloquante ni majeure ouverte                            | **Non atteint** : A1                                                                            |
+| Aucune anomalie bloquante ni majeure ouverte                            | Atteint : A1 corrigée, A2 est mineure                                                           |
 
 **Gestion des anomalies.** Chaque anomalie devient un ticket Jira : étapes, attendu, obtenu, commit, risque concerné. Sa correction commence par un test qui la reproduit. Un test intermittent est traité comme une anomalie : on cherche sa cause, on ne se contente pas de relancer.
 
@@ -237,10 +237,10 @@ ESLint, TypeScript, SonarCloud, Gitleaks et Trivy sont des contrôles statiques,
 | Majeure   | Risque critique ou élevé touché, contournement possible           | Avant la livraison   |
 | Mineure   | Gêne sans perte, ou défaut du test lui-même                       | Version suivante     |
 
-| Anomalie connue                                                                                                                                                                                                                            | Risque | Gravité proposée |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ---------------- |
-| **A1** Sur une machine de CI chargée, ouvrir une connexion à PostgreSQL a dépassé 1,5 s : 3 soumissions simultanées sur 5 ont reçu 503 ([exécution](https://github.com/Joosxphh/collector-shop/actions/runs/52731805913)). Limite à revoir | R8     | Majeure          |
-| **A2** ZAP s'arrête parfois au démarrage, cause inconnue. Trois essais au plus, journal conservé                                                                                                                                           | R10    | Mineure          |
-| **A3** Le test « refuse un cookie altéré » échoue environ une fois sur 256 : la valeur altérée est alors identique à l'original. Défaut du test, pas du contrôle                                                                           | R5     | Mineure          |
+| Anomalie connue                                                                                                                                                                                                                  | Risque | Gravité proposée | État                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A1** Sur une machine de CI chargée, ouvrir une connexion à PostgreSQL a dépassé 1,5 s : 3 soumissions simultanées sur 5 ont reçu 503 ([exécution](https://github.com/Joosxphh/collector-shop/actions/runs/52731805913))        | R8     | Majeure          | **Corrigée** : un budget unique de 4 s couvre l'ouverture et les requêtes. Reproduite par un test (ouverture de 2,5 s) : 5 réponses 503 avant, 5 réponses 201 après ([détail](tests/resilience.md))              |
+| **A2** ZAP s'arrête parfois au démarrage (code 3), cause inconnue                                                                                                                                                                | R10    | Mineure          | **Surveillée** : trois essais au plus dans ce seul cas, jamais sur une alerte. Le journal de chaque essai manqué est publié (`zap-essai-<n>.log`) ; l'anomalie reste ouverte jusqu'à ce que la cause soit connue |
+| **A3** Le test « refuse un cookie altéré » échouait environ une fois sur 256 : les deux derniers caractères ne codent que 8 bits, et la valeur « altérée » pouvait être identique à l'originale. Défaut du test, pas du contrôle | R5     | Mineure          | **Corrigée** : reproduite avec la graine 127 ; le test inverse désormais un bit des octets décodés, sur un cookie toujours identique                                                                             |
 
 **Arrêt et reprise.** La campagne s'arrête si une anomalie est bloquante ou si staging n'est plus joignable. Elle reprend sur un nouveau commit, depuis les critères d'entrée.
