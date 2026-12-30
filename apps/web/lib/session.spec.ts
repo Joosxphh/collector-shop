@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cookieJar } from '@/test/cookies';
 import { fakeAccessToken, TEST_ENV } from '@/test/jwt';
 
@@ -9,7 +9,21 @@ vi.mock('next/headers', () => ({ cookies: async () => jar.store }));
 const session = await import('./session');
 const { COOKIES } = session;
 
+/** Cookie chiffré dont un bit d'une partie (JWE compact, séparé par des points) est inversé. */
+function flipBit(sealed: string, part: number): string {
+  const parts = sealed.split('.');
+  const bytes = Buffer.from(parts[part], 'base64url');
+  bytes[bytes.length - 1] ^= 1;
+  parts[part] = bytes.toString('base64url');
+  return parts.join('.');
+}
+
 describe('session', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     jar.values.clear();
     for (const [name, value] of Object.entries(TEST_ENV)) {
@@ -33,8 +47,27 @@ describe('session', () => {
   });
 
   it('refuse un cookie altéré ou absent', async () => {
+    // Vecteur d'initialisation et date fixés : le même cookie à chaque exécution. Avec la graine
+    // 127, remplacer la fin du cookie par « xx » ne changeait rien : ses deux derniers caractères
+    // ne codent que 8 bits de l'étiquette, retrouvés par hasard une fois sur 256.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T00:00:00Z') });
+    const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      new DataView(array!.buffer, array!.byteOffset).setUint32(0, 127);
+      return array;
+    });
     const sealed = await session.seal({ t: 'jeton' }, 60);
-    expect(await session.unseal(`${sealed.slice(0, -2)}xx`)).toBeNull();
+    expect(random).toHaveBeenCalled();
+    const tag = Buffer.from(sealed.split('.')[4], 'base64url');
+    expect(Buffer.from(`${sealed.slice(0, -2)}xx`.split('.')[4], 'base64url')).toEqual(tag);
+
+    // Un bit inversé dans les octets décodés : le cookie est toujours différent.
+    for (const [part, name] of [
+      [2, 'vecteur d’initialisation'],
+      [3, 'contenu chiffré'],
+      [4, 'étiquette d’authentification'],
+    ] as const) {
+      expect(await session.unseal(flipBit(sealed, part)), name).toBeNull();
+    }
     expect(await session.unseal(undefined)).toBeNull();
     expect(await session.unseal<{ t: string }>(sealed)).toEqual({ t: 'jeton' });
   });

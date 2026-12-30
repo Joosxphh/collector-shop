@@ -9,7 +9,7 @@ pnpm test:resilience catalog-service    # un seul
 
 - **Tests** : `apps/*/test/resilience/*.resilience.ts`. Pannes : `apps/catalog-service/test/support/toxiproxy.ts`.
 - **Quand** : chaque nuit (workflow `Nuit`, job `resilience`), pas à chaque PR. Les temps mesurés sont publiés dans l'artefact `resilience`.
-- **Méthode** : les tests ont été écrits et lancés avant toute correction, puis le code a été corrigé sans les modifier. Avant : 19 échecs sur 27. Après : 27 réussites.
+- **Méthode** : les tests ont été écrits et lancés avant toute correction, puis le code a été corrigé sans les modifier. Avant : 19 échecs sur 27. Après : 27 réussites. Deux tests d'ouverture lente s'y sont ajoutés ensuite, avec l'anomalie A1 : 29 au total.
 
 | Panne     | Injection Toxiproxy | Ce qu'elle simule                                               |
 | --------- | ------------------- | --------------------------------------------------------------- |
@@ -25,10 +25,10 @@ Mesures sur le poste de développement, avec les délais de reprise courts des t
 
 | Requête                                 | Attendu             | Avant                                            | Après               |
 | --------------------------------------- | ------------------- | ------------------------------------------------ | ------------------- |
-| `GET /articles`, `GET /articles/:id`    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 3,0 s        |
-| `POST /articles`                        | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 3,0 s        |
-| 30 lectures simultanées (pool de 10)    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 3,0 s        |
-| `GET /notifications`                    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 1,5 à 3,0 s  |
+| `GET /articles`, `GET /articles/:id`    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 4,0 s        |
+| `POST /articles`                        | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 4,0 s        |
+| 30 lectures simultanées (pool de 10)    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 4,0 s        |
+| `GET /notifications`                    | 503 en moins de 5 s | Aucune réponse au bout de 12 s                   | 503 en 4,0 s        |
 | `GET /health/ready` (trois services)    | 503 en moins de 2 s | 404 : la sonde n'existait pas                    | 503 en 1,0 s        |
 | `GET /health`                           | 200                 | 200                                              | 200                 |
 | Retour à la normale                     | Sans redémarrage    | 26 à 43 ms                                       | 22 à 23 ms          |
@@ -41,7 +41,7 @@ Le client reçoit seulement `Service momentanément indisponible. Réessayez dan
 | Scénario                                                    | Avant                             | Après                                          |
 | ----------------------------------------------------------- | --------------------------------- | ---------------------------------------------- |
 | Première soumission sous PostgreSQL lent, puis nouvel essai | 2 articles, 2 `article.submitted` | 1 article, 1 événement                         |
-| `COMMIT` de 5 s, puis nouvel essai                          | Attente de plus de 5 s            | 503 en 3,0 s, puis 201 en 2,0 s : même article |
+| `COMMIT` de 5 s, puis nouvel essai                          | Attente de plus de 5 s            | 503 en 4,0 s, puis 201 en 1,0 s : même article |
 
 ### RabbitMQ coupé ou lent
 
@@ -69,16 +69,29 @@ Le comportement attendu pour RabbitMQ et SMTP était déjà là : outbox, repris
 
 Le paquet [`@collector/database`](../../packages/database) est commun aux trois services.
 
-| Limite                                                            | Valeur | Rôle                                                             |
-| ----------------------------------------------------------------- | ------ | ---------------------------------------------------------------- |
-| Accès à la base d'une requête HTTP, toutes requêtes SQL comprises | 3 s    | Compter par requête SQL aurait additionné les délais             |
-| Obtenir une connexion (nouvelle, ou libre dans le pool)           | 1,5 s  | S'ajoute au pire à la précédente : 4,5 s, sous les 5 s attendues |
-| Sonde de disponibilité                                            | 1 s    | Sous le `timeoutSeconds` de 2 s de Kubernetes                    |
-| Requête SQL hors HTTP (consommateurs, outbox, migrations)         | 30 s   | Aucun client n'attend, mais un traitement ne reste pas bloqué    |
+| Limite                                                                                        | Valeur | Rôle                                                                     |
+| --------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
+| Accès à la base d'une requête HTTP : attente ou ouverture d'une connexion **et** requêtes SQL | 4 s    | Un seul budget, une seconde sous les 5 s attendues                       |
+| Sonde de disponibilité, même principe                                                         | 1 s    | Sous le `timeoutSeconds` de 2 s de Kubernetes                            |
+| Ouverture d'une connexion                                                                     | 5 s    | Libère la place dans le pool ; la requête, elle, n'attend que son budget |
+| Requête SQL hors HTTP (consommateurs, outbox, migrations)                                     | 30 s   | Aucun client n'attend, mais un traitement ne reste pas bloqué            |
 
 La limite de 30 s vaut aussi pour chaque requête d'une **migration** : une création d'index plus longue, sur une grosse table, serait interrompue.
 
 Passé le délai, la connexion est **détruite**, pas rendue au pool. L'option `query_timeout` du pilote `pg` ne suffisait pas : elle rend l'erreur mais garde la connexion bloquée, que le `ROLLBACK` puis les requêtes suivantes auraient attendue. Connexion fermée sans `COMMIT`, PostgreSQL annule la transaction.
+
+### Une base lente à ouvrir ses connexions (anomalie A1)
+
+La première version limitait l'ouverture d'une connexion à 1,5 s, en plus de 3 s de requêtes. Sur une machine de CI chargée, PostgreSQL a mis plus longtemps à ouvrir ses connexions, puis aurait répondu normalement : 3 soumissions simultanées sur 5 ont reçu 503.
+
+| 5 soumissions simultanées, ouverture de 2,5 s | Avant          | Après                                    |
+| --------------------------------------------- | -------------- | ---------------------------------------- |
+| Même `Idempotency-Key`                        | 5 réponses 503 | 5 réponses 201 en 2,7 s, un seul article |
+| Articles différents                           | 5 réponses 503 | 5 réponses 201 en 2,6 s, cinq articles   |
+
+- **Reproduction** : un déclencheur de connexion de PostgreSQL 17 ralentit la seule ouverture ([`slow-connection.resilience.ts`](../../apps/catalog-service/test/resilience/slow-connection.resilience.ts)).
+- **Correction** : le budget unique de 4 s ci-dessus, tenu par `BoundedPool`. Une requête qui abandonne n'interrompt pas l'ouverture : la connexion obtenue sert à la suivante.
+- **Contrepartie** : quand PostgreSQL est vraiment en panne, le 503 part en 4 s au lieu de 3 s.
 
 ### Deux sondes distinctes
 
