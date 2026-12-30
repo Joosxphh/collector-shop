@@ -7,10 +7,13 @@
 //   docker run --rm --network host -v "$PWD/tests/load:/scripts:ro" grafana/k6:2.4.0 \
 //     run /scripts/catalogue.js
 //   BASE_URL : adresse de la gateway (défaut http://localhost:8080, le labo k3d).
+// Sur la pile locale, avec services et données : pnpm --filter @collector/web test:load
 import { check, group, sleep } from 'k6';
 import http from 'k6/http';
 
 const BASE_URL = (__ENV.BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
+// Application web, si elle n'est pas derrière la même adresse (pile locale).
+const WEB_URL = (__ENV.WEB_URL || BASE_URL).replace(/\/+$/, '');
 const API = `${BASE_URL}/api/catalog`;
 
 export const options = {
@@ -78,10 +81,10 @@ export default function visit(data) {
   sleep(1);
 
   group('Pages web', () => {
-    const home = http.get(`${BASE_URL}/`, { tags: { name: 'GET / (catalogue)' } });
+    const home = http.get(`${WEB_URL}/`, { tags: { name: 'GET / (catalogue)' } });
     check(home, { 'page catalogue : 200': (r) => r.status === 200 });
 
-    const article = http.get(`${BASE_URL}/articles/${pick(data.ids)}`, {
+    const article = http.get(`${WEB_URL}/articles/${pick(data.ids)}`, {
       tags: { name: 'GET /articles/:id (fiche)' },
     });
     check(article, { 'page article : 200': (r) => r.status === 200 });

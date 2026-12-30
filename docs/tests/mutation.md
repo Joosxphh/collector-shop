@@ -92,7 +92,7 @@ Rapports : `reports/mutation/<périmètre>.html` et `.json`. `MUTATION_CONCURREN
 
 [`.github/workflows/nightly.yml`](../../.github/workflows/nightly.yml) lance les six périmètres en parallèle chaque nuit (02:17 UTC), et à la demande (onglet Actions, « Nuit », _Run workflow_). Les rapports HTML et JSON sont publiés en artefacts `mutation-<périmètre>`, conservés 30 jours, même sous le seuil. Il ne bloque aucune fusion.
 
-Deux jobs sont prévus mais pas encore branchés : `k6` (charge sur la pile locale) et `resilience` (pannes injectées). Ils sont ignorés tant que les variables de dépôt `NIGHTLY_K6` et `NIGHTLY_RESILIENCE` ne valent pas `true`. Activés sans contenu, ils échouent.
+Le même workflow lance la charge k6 et les tests de résilience : voir [`ci.md`](../ci.md#étage-de-nuit).
 
 ### Un mutant survit
 
