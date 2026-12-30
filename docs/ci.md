@@ -111,6 +111,10 @@ flowchart LR
 - En cas d'échec, le rapport et les traces Playwright sont publiés en artefact `playwright-report`.
 - Après les parcours, `pnpm --filter @collector/web test:zap` relance services et application de la même façon ([`playwright.zap.config.ts`](../apps/web/playwright.zap.config.ts)) et lance un scan OWASP ZAP baseline de l'application : le job échoue sur toute alerte de risque High et sur les règles en `FAIL` de [`tests/security/zap/rules.tsv`](../tests/security/zap/rules.tsv). Le rapport est publié en artefact `zap-baseline` ; méthode et justifications dans [`security/zap.md`](security/zap.md).
 
+### Étage de nuit
+
+Un workflow à part, [`nightly.yml`](../.github/workflows/nightly.yml), lance chaque nuit les tests de mutation (StrykerJS) du code critique, avec un seuil de 85 % par périmètre. Il ne bloque pas les PR. Méthode, scores et jobs à venir dans [`tests/mutation.md`](tests/mutation.md).
+
 ### Bonnes pratiques appliquées
 
 - **Versions figées** : chaque action est référencée par le SHA de son commit, la version en commentaire (`actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`). Un tag peut être déplacé vers un code malveillant, un SHA non. Les outils lancés hors action le sont aussi : Gitleaks par digest d'image, Trivy par numéro de version.

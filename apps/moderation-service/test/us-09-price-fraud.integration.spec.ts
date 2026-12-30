@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createEvent, EventTypes, MODERATION_PRICE_CHANGES_QUEUE } from '@collector/contracts';
+import { OutboxRelay } from '@collector/messaging';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FraudAlert } from '../src/moderation/fraud-alert.entity';
@@ -35,6 +36,8 @@ describe('US-09 : Modifier le prix et alerter la fraude (moderation-service)', (
     await resetModeration(app);
     await bus.clear();
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   const repository = <T extends object>(entity: new () => T) =>
     app.get(DataSource).getRepository(entity);
@@ -103,6 +106,16 @@ describe('US-09 : Modifier le prix et alerter la fraude (moderation-service)', (
   });
 
   describe('compléments', () => {
+    it('annonce l’alerte sans attendre la scrutation, et seulement s’il y en a une', async () => {
+      const notify = jest.spyOn(app.get(OutboxRelay), 'notify');
+      const service = app.get(PriceChangesService);
+
+      expect(await service.analyse(priceChanged(12_000, 9_500))).toBe('normal');
+      expect(notify).not.toHaveBeenCalled();
+      expect(await service.analyse(priceChanged(12_000, 1_000))).toBe('suspicious');
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+
     it('traite un message en double une seule fois, même en parallèle', async () => {
       const event = priceChanged(12_000, 1_000);
       const service = app.get(PriceChangesService);

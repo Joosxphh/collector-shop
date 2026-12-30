@@ -57,6 +57,25 @@ describe('ShopsService', () => {
     );
   });
 
+  it('ne prend pas une panne de base pour une boutique en double', async () => {
+    const failure = new Error('connexion perdue');
+    repository.save.mockRejectedValue(failure);
+    await expect(service.create('vendeur-1', { name: 'Vintage 80s' })).rejects.toBe(failure);
+  });
+
+  it('explique chaque refus au vendeur', async () => {
+    repository.save.mockRejectedValue(
+      new QueryFailedError('INSERT', [], Object.assign(new Error('dup'), { code: '23505' })),
+    );
+    await expect(service.create('vendeur-1', { name: 'Vintage 80s' })).rejects.toThrow(
+      /déjà.*Vintage 80s/,
+    );
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(service.getOwnedShop('shop-1', 'vendeur-1')).rejects.toThrow(/introuvable/);
+    repository.findOneBy.mockResolvedValue(shopOf('vendeur-2'));
+    await expect(service.getOwnedShop('shop-1', 'vendeur-1')).rejects.toThrow(/appartient pas/);
+  });
+
   it('liste les boutiques du vendeur par date de création', async () => {
     repository.find.mockResolvedValue([]);
     await service.findBySeller('vendeur-1');

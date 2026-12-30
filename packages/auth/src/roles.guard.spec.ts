@@ -127,6 +127,11 @@ describe('RolesGuard', () => {
       expect(guard.canActivate(context)).toBe(true);
     });
 
+    it('nomme les rôles acceptés dans le refus', () => {
+      const { context } = contextFor(FakeController, 'sellerOrAdmin', identity(['acheteur']));
+      expect(() => guard.canActivate(context)).toThrow('vendeur ou admin');
+    });
+
     it('refuse si l’utilisateur n’en a aucun', () => {
       const { context } = contextFor(FakeController, 'sellerOrAdmin', identity(['acheteur']));
       expect(() => guard.canActivate(context)).toThrow(ForbiddenException);

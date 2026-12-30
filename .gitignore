@@ -176,3 +176,7 @@ crash.log
 !*.tfvars.example
 # Fichiers générés par infra/aws/up.sh (autorité de certification, accès au cluster).
 infra/aws/.generated/
+
+# Tests de mutation (docs/tests/mutation.md) : bac à sable et rapports
+.stryker-tmp/
+reports/

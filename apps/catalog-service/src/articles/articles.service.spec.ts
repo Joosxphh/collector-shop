@@ -108,6 +108,7 @@ describe('ArticlesService', () => {
     it('renvoie 404 pour un article non publié ou absent', async () => {
       repository.findOne.mockResolvedValue(null);
       await expect(service.getPublished('a1')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getPublished('a1')).rejects.toThrow(/introuvable/);
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 'a1', status: ArticleStatus.PUBLIE },
         relations: { shop: true },
@@ -252,22 +253,29 @@ describe('ArticlesService', () => {
     });
 
     it.each([
-      ['404 si l’article n’existe pas', () => (stored = null), NotFoundException],
+      ['404 si l’article n’existe pas', () => (stored = null), NotFoundException, /introuvable/],
       [
         '403 s’il est à un autre vendeur',
         () => Object.assign(stored as Article, { sellerId: 'vendeur-2' }),
         ForbiddenException,
+        /appartient pas/,
       ],
       [
         '409 s’il n’est pas publié',
         () => Object.assign(stored as Article, { status: ArticleStatus.EN_REVUE }),
         ConflictException,
+        /publié/,
       ],
-    ])('renvoie %s, sans rien enregistrer', async (_case, arrange, error) => {
-      arrange();
-      await expect(service.changePrice(seller, 'a1', 9_500)).rejects.toBeInstanceOf(error);
-      expect(saved).toEqual([]);
-      expect(outboxed).toEqual([]);
-    });
+    ])(
+      'renvoie %s, en l’expliquant, sans rien enregistrer',
+      async (_case, arrange, error, message) => {
+        arrange();
+        const change = service.changePrice(seller, 'a1', 9_500);
+        await expect(change).rejects.toBeInstanceOf(error);
+        await expect(change).rejects.toThrow(message);
+        expect(saved).toEqual([]);
+        expect(outboxed).toEqual([]);
+      },
+    );
   });
 });

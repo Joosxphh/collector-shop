@@ -34,6 +34,8 @@ describe('parseRolesHeader', () => {
     ['en clair', 'admin'],
     ['liste séparée par des virgules', 'acheteur,admin'],
     ['base64 d’un JSON invalide', b64('[admin')],
+    ['base64 valide précédé d’un caractère étranger', `!${b64('["admin"]')}`],
+    ['base64 valide suivi d’un caractère étranger', `${b64('["admin"]')}!`],
     ['base64 d’un objet', b64('{"roles":["admin"]}')],
     ['base64 d’une chaîne', b64('"admin"')],
     ['base64 d’un tableau non textuel', b64('[1,true]')],
@@ -74,6 +76,13 @@ describe('readGatewayIdentity', () => {
     ['répétée', ['a@b.fr', 'c@d.fr']],
   ])('ignore une adresse %s', (_label, email) => {
     expect(withEmail(email)).toEqual({ id: 'abc', roles: ['acheteur'] });
+  });
+
+  it('accepte une adresse de 254 caractères, la longueur maximale (RFC 5321)', () => {
+    const email = `${'a'.repeat(249)}@b.fr`;
+    expect(email).toHaveLength(254);
+    expect(withEmail(email)).toMatchObject({ email });
+    expect(withEmail(`a${email}`)).not.toHaveProperty('email');
   });
 
   it('renvoie null si l’identifiant est vide', () => {
