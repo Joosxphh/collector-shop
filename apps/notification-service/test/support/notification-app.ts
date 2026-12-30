@@ -26,6 +26,8 @@ export interface NotificationAppOptions {
   rabbitmqUrl?: string;
   /** Serveur SMTP ; absent, aucun email n'est envoyé. */
   smtp?: { host: string; port: number };
+  /** Essais avant l'abandon d'un email (5 par défaut dans les tests). */
+  emailMaxAttempts?: number;
 }
 
 function setEnv(name: string, value: string | undefined): void {
@@ -49,7 +51,7 @@ export async function createNotificationApp(
   setEnv('CONSUMER_RETRY_DELAY_MS', '200');
   setEnv('EMAIL_POLL_INTERVAL_MS', '200');
   setEnv('EMAIL_RETRY_DELAY_MS', '100');
-  setEnv('EMAIL_MAX_ATTEMPTS', '5');
+  setEnv('EMAIL_MAX_ATTEMPTS', String(options.emailMaxAttempts ?? 5));
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = configureApp(moduleRef.createNestApplication());
