@@ -16,6 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
+    "test:contract": "pnpm test:contract:consumer && pnpm test:contract:provider",
+    "test:contract:consumer": "rm -rf pacts && jest --config tests/contract/jest.config.mjs --runInBand consumer",
+    "test:contract:provider": "jest --config tests/contract/jest.config.mjs provider",
     "test:mutation": "pnpm run --sequential --no-bail \"/^test:mutation:/\"",
     "test:mutation:auth": "MUTATION_SCOPE=auth stryker run",
     "test:mutation:rules": "MUTATION_SCOPE=rules stryker run",
@@ -29,6 +32,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@next/eslint-plugin-next": "16.5.2",
+    "@pact-foundation/pact": "17.1.6",
     "@stryker-mutator/core": "10.3.0",
     "@stryker-mutator/jest-runner": "10.3.0",
     "eslint": "^9.39.5",

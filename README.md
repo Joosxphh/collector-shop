@@ -28,8 +28,10 @@ collector-shop/
 │   ├── k8s/lab/                # Labo Kubernetes local (k3d) des expérimentations COL-29 et COL-30
 │   ├── monitoring/             # kube-prometheus-stack, tableau de bord Grafana, alertes
 │   └── terraform/aws/          # VPC et cluster EKS (AWS Academy Learner Lab)
+├── pacts/                      # Contrats des événements entre services (Pact, générés)
 ├── tests/
 │   ├── load/                   # Tests de charge k6
+│   ├── contract/               # Tests de contrat : configuration Jest, aides Pact
 │   ├── mutation/               # Tests de mutation : ordre des tests, mutants équivalents
 │   └── security/zap/           # Scans OWASP ZAP : règles de la CI, authentification par jeton
 ├── docs/
@@ -37,7 +39,7 @@ collector-shop/
 │   ├── api/                    # Descriptions OpenAPI des services (générées, jamais servies)
 │   ├── experiments/            # Protocoles d'expérimentation
 │   ├── security/               # Scans OWASP ZAP : méthode, rapports, plan de remédiation
-│   └── tests/                  # Tests de propriétés et de mutation : méthode, résultats
+│   └── tests/                  # Tests de propriétés, de mutation et de contrat : méthode, résultats
 ├── docker-compose.yml          # Infrastructure de développement
 └── .env.example                # Variables d'environnement de développement
 ```
@@ -101,6 +103,7 @@ Dans PostgreSQL, chaque service possède son schéma et son utilisateur (`catalo
 | `pnpm build`                              | Construit tous les paquets                                                              |
 | `pnpm test`                               | Lance tous les tests (unitaires et intégration)                                         |
 | `pnpm test:cov`                           | Lance tous les tests avec couverture (rapports lcov dans `*/coverage/`)                 |
+| `pnpm test:contract`                      | Tests de contrat des événements ([`docs/tests/contrats.md`](docs/tests/contrats.md))    |
 | `pnpm test:mutation`                      | Tests de mutation du code critique ([`docs/tests/mutation.md`](docs/tests/mutation.md)) |
 | `pnpm --filter <paquet> test:unit`        | Tests unitaires d'un service                                                            |
 | `pnpm --filter <paquet> test:integration` | Tests d'intégration (supertest) d'un service                                            |
@@ -216,7 +219,7 @@ Aucun commit direct sur `develop` ni sur `main`.
 - **Commits** : [Conventional Commits](https://www.conventionalcommits.org/fr/) avec la clé Jira en portée, par exemple `feat(COL-21): initialise le monorepo`.
 - **Pull requests** : une PR par ticket, vers `develop`, tests et lint verts avant fusion.
 - **Décisions d'architecture** : toute décision structurante fait l'objet d'un ADR dans [`docs/adr`](docs/adr/README.md).
-- **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, SonarCloud, sécurité, build).
+- **Intégration continue** : chaque pull request et chaque push vers `develop` ou `main` passent par le pipeline décrit dans [`docs/ci.md`](docs/ci.md) (qualité, tests et couverture, contrats, SonarCloud, sécurité, build).
 - **Déploiement** : chaque push vers `develop` ou `main` publie les images sur GHCR ; le chart Helm, le labo k3d et le test de charge sont décrits dans [`docs/deploiement.md`](docs/deploiement.md), les environnements staging et production sur EKS (AWS Academy), déployés par Argo CD, dans [`docs/deploiement-aws.md`](docs/deploiement-aws.md), leur supervision et le test de charge dans le cluster dans [`docs/observabilite.md`](docs/observabilite.md).
 - **Sécurité applicative** : scans OWASP ZAP du staging (application et API authentifiées), corrections, justifications et plan de remédiation dans [`docs/security/zap.md`](docs/security/zap.md) ; un scan baseline bloque la CI sur les alertes High.
 - **Style** : ESLint et Prettier communs, configuration dans `eslint.config.mjs` et `.prettierrc.json`.

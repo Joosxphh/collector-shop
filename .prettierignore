@@ -8,3 +8,6 @@ infra/helm/*/templates
 
 # Rapports OWASP ZAP générés (docs/security/zap.md)
 docs/security/zap/
+
+# Contrats Pact, générés par les tests des consommateurs (docs/tests/contrats.md)
+pacts/

@@ -1,0 +1,188 @@
+{
+  "consumer": {
+    "name": "fraud-alert-futur-consommateur"
+  },
+  "messages": [
+    {
+      "contents": {
+        "eventId": "0b9c4c1e-5c0e-4b8e-9d55-2f4ad5a1f001",
+        "occurredAt": "2026-12-30T10:00:00.000Z",
+        "payload": {
+          "articleId": "0b9c4c1e-5c0e-4b8e-9d55-2f4ad5a1f001",
+          "reason": "PRIX_ANORMAL",
+          "sellerId": "vendeur-1",
+          "severity": "medium"
+        },
+        "source": "service-emetteur",
+        "type": "fraud.alert",
+        "version": 1
+      },
+      "description": "fraud.alert (prix anormal)",
+      "matchingRules": {
+        "body": {
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.occurredAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d+([+-]([01]\\d|2[0-3])(:?[0-5]\\d)?|Z)$"
+              }
+            ]
+          },
+          "$.payload.articleId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.sellerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.severity": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "low|medium|high"
+              }
+            ]
+          },
+          "$.source": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json"
+      }
+    },
+    {
+      "contents": {
+        "eventId": "0b9c4c1e-5c0e-4b8e-9d55-2f4ad5a1f001",
+        "occurredAt": "2026-12-30T10:00:00.000Z",
+        "payload": {
+          "articleId": "0b9c4c1e-5c0e-4b8e-9d55-2f4ad5a1f001",
+          "reason": "PRIX_ANORMAL",
+          "sellerId": "vendeur-1",
+          "severity": "medium"
+        },
+        "source": "service-emetteur",
+        "type": "fraud.alert",
+        "version": 1
+      },
+      "description": "fraud.alert (variation de prix)",
+      "matchingRules": {
+        "body": {
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.occurredAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d+([+-]([01]\\d|2[0-3])(:?[0-5]\\d)?|Z)$"
+              }
+            ]
+          },
+          "$.payload.articleId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.sellerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.severity": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "low|medium|high"
+              }
+            ]
+          },
+          "$.source": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.6"
+    },
+    "pactRust": {
+      "ffi": "0.5.14",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "moderation-service"
+  }
+}

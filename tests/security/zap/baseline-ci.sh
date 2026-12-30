@@ -15,10 +15,17 @@ mkdir -p "${reports}"
 chmod 777 "${reports}"
 cp "${here}/rules.tsv" "${reports}/rules.tsv"
 
+# Sans -silent, zap-baseline.py met à jour ses extensions en ligne à chaque démarrage : une panne du
+# réseau faisait échouer le scan (code 3, « Failed to access summary file »). Il installait aussi
+# pscanrulesBeta, absente de l'image et nécessaire à la règle 10063 (en FAIL dans rules.tsv) : elle
+# est donc versionnée ici, à version fixe.
+addon="pscanrulesBeta-beta-50.zap"
+
 # Réseau de l'hôte : l'application et Keycloak y écoutent sur localhost.
 status=0
-docker run --rm --network host -v "${reports}:/zap/wrk:rw" "${image}" \
-  zap-baseline.py -t "${target}" -m 2 -c rules.tsv -I \
+docker run --rm --network host -v "${reports}:/zap/wrk:rw" \
+  -v "${here}/addons/${addon}:/zap/plugin/${addon}:ro" "${image}" \
+  zap-baseline.py -t "${target}" -m 2 -c rules.tsv -I -z "-silent" \
   -J zap-baseline.json -r zap-baseline.html || status=$?
 # Avec -I : 0 sans règle en échec, 1 avec, 3 si le scan n'a pas pu aboutir.
 if ((status != 0)); then
