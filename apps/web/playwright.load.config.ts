@@ -23,7 +23,7 @@ export default defineConfig({
     server.url === URLS.web
       ? {
           ...server,
-          command: `node e2e/web-replicas.cjs ${WEB_REPLICAS} ${new URL(URLS.web).port}`,
+          command: `node e2e/web-replicas.mjs ${WEB_REPLICAS} ${new URL(URLS.web).port}`,
           gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 5_000 },
         }
       : server,
