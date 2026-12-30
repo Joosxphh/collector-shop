@@ -5,6 +5,7 @@
 #           └─> e2e
 #   tests ────> sonarcloud (PR et push sur develop seulement)
 #   security
+#   contracts
 #
 # Les actions sont figées sur un SHA de commit (la version correspondante est en
 # commentaire) : un tag peut être déplacé, un SHA non.
@@ -81,6 +82,38 @@ jobs:
             packages/*/coverage/lcov.info
           if-no-files-found: error
           retention-days: 14
+
+  # Contrats des événements entre services (Pact, docs/tests/contrats.md). Sans conteneur : moins
+  # d'une minute, installation comprise.
+  contracts:
+    name: Contrats des événements (Pact)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation des dépendances
+        run: pnpm install --frozen-lockfile
+      # Avant toute régénération : les producteurs respectent les contrats versionnés.
+      - name: Producteurs (vérification des contrats du dépôt)
+        run: pnpm test:contract:provider
+      - name: Consommateurs (génération des contrats)
+        if: ${{ !cancelled() }}
+        run: pnpm test:contract:consumer
+      - name: Contrats versionnés à jour
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ -n "$(git status --porcelain -- pacts)" ]]; then
+            git --no-pager diff -- pacts
+            echo "::error::pacts/ ne correspond plus aux tests des consommateurs : lancer pnpm test:contract et valider le résultat"
+            exit 1
+          fi
 
   sonarcloud:
     name: SonarCloud (quality gate)
